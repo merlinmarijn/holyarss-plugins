@@ -1,7 +1,7 @@
 {
   "id": "activity-log",
   "name": "Live Activity",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "merlinmarijn",
   "description": "A live page of what HolyArrs is doing now: searches, downloads and imports, plus a short timeline of what just happened.",
   "long_description": "Adds a Live Activity page under Plugins. Click Search on an episode, a season or a show, open the page and watch it work: what it is searching for, what it found and picked, the download with its progress and time left, and the import into your library. A Recent timeline lists searches, grabs, downloads, imports, upgrades and problems in plain words, with filters. Background upkeep such as health checks and detail refreshes stays hidden unless you turn it on. The plugin only reads; it starts, stops and changes nothing, talks to no website and stores nothing.",
@@ -58,5 +58,5 @@
       "help": "How many lines the Recent timeline shows. 10 to 200."
     }
   ],
-  "whats_new": "Smooth live progress: the page estimates progress between checks and corrects itself on each one. Every kind of activity has its own colour, with a colour key to hover."
+  "whats_new": "Only the download that is really moving shows as Downloading; the rest of a SABnzbd queue shows as queued. Now and Recent are tabs, long queues fold into groups, and Recent rows keep a steady colour instead of flashing."
 }

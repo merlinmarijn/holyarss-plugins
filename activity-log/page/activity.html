@@ -99,7 +99,7 @@
   h2 small { font: 500 13px/1 var(--font); color: var(--text-muted); letter-spacing: 0; }
 
   /* ---- Now: cards ---- */
-  .now { display: grid; gap: 8px; }
+  .now { display: block; }
   .card { position: relative; display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center;
     padding: 12px 14px 12px 16px; border-radius: var(--r-card); background: var(--surface-1); box-shadow: var(--shadow-card);
     overflow: hidden; transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
@@ -144,15 +144,40 @@
   .filters button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
   .tl { position: relative; padding-left: 24px; }
   .tl::before { content: ""; position: absolute; left: 7px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--line); }
-  .ev { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 9px 12px; margin-bottom: 2px; border-radius: var(--r-btn);
-    transition: background var(--dur-fast) var(--ease-out); }
-  .ev:hover { background: var(--surface-2); }
+  .ev { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 9px 12px; margin-bottom: 4px; border-radius: var(--r-btn);
+    background: color-mix(in srgb, var(--c) 8%, transparent); transition: background var(--dur-fast) var(--ease-out); }
+  .ev:hover { background: color-mix(in srgb, var(--c) 13%, transparent); }
   .ev::before { content: ""; position: absolute; left: -22px; top: 14px; width: 12px; height: 12px; border-radius: 50%;
     background: var(--c); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px color-mix(in srgb, var(--c) 25%, transparent); }
-  .ev.fresh { animation: fresh 2.4s var(--ease-out); }
   .ev.fresh::before { animation: pop .5s var(--ease-out); }
-  @keyframes fresh { 0% { background: color-mix(in srgb, var(--c) 18%, transparent); } 100% { background: transparent; } }
   @keyframes pop { 0% { transform: scale(0); } 60% { transform: scale(1.3); } 100% { transform: scale(1); } }
+
+  /* ---- tabs: Now and Recent, one at a time ---- */
+  .tabs { position: sticky; top: 0; z-index: 10; display: flex; gap: 4px; margin: 22px calc(-1 * clamp(16px, 3vw, 40px)) 14px; padding: 10px clamp(16px, 3vw, 40px);
+    background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+  .seg { display: inline-flex; padding: 3px; border-radius: var(--r-pill); background: var(--surface-2); }
+  .seg button { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 16px; border: 0; border-radius: var(--r-pill); cursor: pointer;
+    background: transparent; color: var(--text-muted); font: 600 14px/1 var(--font); transition: background var(--dur) var(--ease-out), color var(--dur) var(--ease-out), box-shadow var(--dur) var(--ease-out); }
+  .seg button[aria-selected="true"] { background: var(--surface-1); color: var(--text); box-shadow: var(--shadow-card); }
+  .seg .n { min-width: 22px; padding: 3px 7px; border-radius: var(--r-pill); background: var(--surface-3); color: var(--text-muted); font: 600 11px/1 var(--font); font-variant-numeric: tabular-nums; }
+  .seg button[aria-selected="true"] .n { background: var(--text); color: var(--bg); }
+  .seg .n:empty { display: none; }
+  [hidden] { display: none !important; }
+
+  /* ---- Now: groups by colour ---- */
+  .grp { scroll-margin-top: 72px; }
+  .grp + .grp { margin-top: 18px; }
+  .grp-h { display: flex; align-items: center; gap: 8px; margin: 0 2px 8px; font: 600 13px/1.3 var(--font); }
+  .grp-h i { width: 10px; height: 10px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent); }
+  .grp-c { padding: 2px 8px; border-radius: var(--r-pill); background: color-mix(in srgb, var(--c) 14%, transparent); color: var(--c); font: 600 11px/1.4 var(--font); }
+  .grp-more { height: 28px; padding: 0 12px; border: 0; border-radius: var(--r-pill); cursor: pointer; background: var(--surface-2); color: var(--text);
+    font: 500 12px/1 var(--font); transition: background var(--dur-fast) var(--ease-out); }
+  .grp-more:hover { background: var(--surface-3); }
+  .grp-l { display: grid; gap: 8px; }
+  .chips span { cursor: pointer; border-radius: var(--r-pill); padding: 2px 6px 2px 2px; transition: background var(--dur-fast) var(--ease-out); }
+  .chips span:hover { background: var(--surface-2); }
+  .chips span.quiet { cursor: default; }
+  .chips span.quiet:hover { background: none; }
   .ev .what { font-size: 14px; }
   .ev .tag { font: 600 11px/1 var(--font); color: var(--c); margin-right: 6px; text-transform: uppercase; letter-spacing: .04em; }
   .ev .side { align-self: start; }
@@ -194,12 +219,21 @@
 
   <div class="strip"><div class="bars" id="bars"></div><div class="chips" id="chips"></div></div>
 
-  <h2>Now <small id="nowCount"></small></h2>
-  <div class="now" id="now"><div class="empty">Loading…</div></div>
+  <div class="tabs">
+    <div class="seg" role="tablist" aria-label="View">
+      <button type="button" role="tab" id="tabNow" aria-selected="true" aria-controls="pNow">Now <span class="n" id="nowCount"></span></button>
+      <button type="button" role="tab" id="tabRecent" aria-selected="false" aria-controls="pRecent">Recent <span class="n" id="recentCount"></span></button>
+    </div>
+  </div>
 
-  <h2>Recent</h2>
-  <div class="filters" id="filters"></div>
-  <div class="tl" id="recent"><div class="empty">Loading…</div></div>
+  <section id="pNow" role="tabpanel" aria-labelledby="tabNow">
+    <div class="now" id="now"><div class="empty">Loading…</div></div>
+  </section>
+
+  <section id="pRecent" role="tabpanel" aria-labelledby="tabRecent" hidden>
+    <div class="filters" id="filters"></div>
+    <div class="tl" id="recent"><div class="empty">Loading…</div></div>
+  </section>
 </main>
 <script>
 (function () {
@@ -370,7 +404,7 @@
       if (hidden(s)) return;
       var l = searchLine(s), queued = s.state === "queued", key = "s" + s.job_id;
       var smp = queued ? null : sample(key, s.progress || 0, at), start = ms(s.started_at);
-      out.push({ key: key, type: "search", what: l.what, ep: l.ep, running: !queued, live: function (now) {
+      out.push({ key: key, type: queued ? "waiting" : "search", group: queued ? "q-search" : "search", what: l.what, ep: l.ep, running: !queued, live: function (now) {
         var sub = queued ? "Waiting its turn" : searchVerb(s);
         if (!queued && s.note) sub += " · " + s.note;
         if (s.only_show) sub += " · just listing releases";
@@ -389,28 +423,46 @@
       if (j.kind === "import_download" && CFG.show_downloads) return; // shown on its download, with the title
       var queued = j.state === "queued", key = "j" + j.id;
       var smp = queued ? null : sample(key, j.progress || 0, at), start = ms(j.started_at);
-      out.push({ key: key, type: type, what: words, ep: "", running: !queued, live: function (now) {
+      out.push({ key: key, type: queued ? "waiting" : type, group: queued ? "q-work" : type, what: words, ep: "", running: !queued, live: function (now) {
         var p = guess(smp, now, Math.min(0.97, (smp ? smp.p : 0) + 0.3));
         return { sub: queued ? "Waiting its turn" : (j.note || "Working"), big: queued ? "Queued" : p > 0 ? pct(p) : elapsed(start, now),
           small: queued ? "" : p > 0 ? elapsed(start, now) : "", bar: queued ? null : p > 0 ? p : "busy" };
       } });
     });
     if (CFG.show_downloads) {
-      (downloads && downloads.downloads || []).forEach(function (d) {
-        if (d.client_item || d.outside) return;
+      // A downloader can report every job in its queue as "downloading" while
+      // it fetches one at a time (SABnzbd does). Only jobs that are actually
+      // moving count: those with a speed. With no speed known yet, a Usenet
+      // downloader is taken to work on the job furthest along.
+      var rows = (downloads && downloads.downloads || []).filter(function (d) { return !d.client_item && !d.outside; });
+      var moving = {}, lead = {};
+      rows.forEach(function (d) {
+        if (d.state !== "downloading") return;
+        var c = d.downloader || "?";
+        if (d.speed > 0) moving[c] = true;
+        if (d.protocol === "usenet" && (!lead[c] || clamp01(d.progress) > clamp01(lead[c].progress))) lead[c] = d;
+      });
+      function inQueue(d) {
+        if (d.state !== "downloading" || d.speed > 0) return false;
+        var c = d.downloader || "?";
+        if (moving[c]) return true;
+        return !!lead[c] && lead[c] !== d;
+      }
+      rows.forEach(function (d) {
         var importing = d.phase === "importing" || d.phase === "waiting_to_import" || d.phase === "needs_a_decision";
         if (!d.active && !importing) return;
         var key = "d" + d.id, what = d.title || d.name || "A download";
         var ep = d.album || d.covers || (d.year ? String(d.year) : "");
-        var type = "download", fixed = null;
+        var type = "download", group = null, fixed = null;
         if (d.phase === "importing") { type = "import"; fixed = { sub: "Importing into the library", big: "Importing", bar: "busy" }; }
         else if (d.phase === "waiting_to_import") { type = "waiting"; fixed = { sub: "Downloaded · waiting to import", big: "100%", bar: 1 }; }
         else if (d.phase === "needs_a_decision") { type = "decision"; fixed = { sub: "Needs your decision before it is imported", big: "Needs you", bar: null }; }
         else if (d.state === "stalled") { type = "waiting"; fixed = { sub: d.text || "Stalled", big: pct(d.progress), bar: clamp01(d.progress) }; }
         else if (d.state === "paused") { type = "waiting"; fixed = { sub: d.text || "Paused in the downloader", big: pct(d.progress), bar: clamp01(d.progress) }; }
+        else if (inQueue(d)) { type = "waiting"; group = "q-download"; fixed = { sub: "In the " + (d.downloader || "downloader") + " queue", big: clamp01(d.progress) > 0 ? pct(d.progress) : "Queued", bar: clamp01(d.progress) > 0 ? clamp01(d.progress) : null }; }
         else if (d.state !== "downloading") { fixed = { sub: d.label || d.text || "Waiting for the downloader", big: "Starting", bar: "busy" }; }
         var p0 = clamp01(d.progress), eta0 = d.eta != null && d.eta > 0 ? d.eta : null;
-        out.push({ key: key, type: type, what: what, ep: ep, running: !fixed || type === "import", live: function (now) {
+        out.push({ key: key, type: type, group: group || type, what: what, ep: ep, running: !fixed || type === "import", live: function (now) {
           var small = [d.downloader].filter(Boolean).join("");
           if (fixed) return { sub: fixed.sub, big: fixed.big, small: small, bar: fixed.bar };
           // Downloading: move on at the speed the downloader reported.
@@ -456,36 +508,91 @@
     cd.bar.classList.toggle("busy", busy);
     if (!busy && v.bar != null) cd.fill.style.transform = "scaleX(" + clamp01(v.bar).toFixed(4) + ")";
   }
-  var items = [];
+  // Now is grouped by colour, most urgent first. A big group shows its first
+  // few cards and a button for the rest, so a long queue stays short.
+  // Groups: one per colour, but queues get their own group (same colour as
+  // Waiting) so a stalled download is not lost among 100 queued searches.
+  var GROUP_ORDER = ["decision", "failed", "download", "import", "search", "pick", "library", "upgrade", "added", "waiting", "background", "q-download", "q-search", "q-work"];
+  var GROUPS_INFO = { "q-download": ["waiting", "Download queue"], "q-search": ["waiting", "Searches waiting their turn"], "q-work": ["waiting", "Other work waiting"] };
+  function groupColour(k) { return GROUPS_INFO[k] ? GROUPS_INFO[k][0] : k; }
+  function groupName(k) { return GROUPS_INFO[k] ? GROUPS_INFO[k][1] : k === "waiting" ? "Stalled, paused or held" : TYPE[k].name; }
+  var PEEK = 5;
+  var items = [], groups = {}, expanded = {};
+  try { expanded = JSON.parse(localStorage.getItem("al.expanded") || "{}") || {}; } catch (e) {}
+  function makeGroup(k) {
+    var g = el("div", "grp"); g.style.setProperty("--c", cvar(groupColour(k))); g.id = "g-" + k;
+    var h = el("div", "grp-h"), cnt = el("span", "grp-c"), more = el("button", "grp-more");
+    more.type = "button";
+    h.appendChild(el("i")); h.appendChild(document.createTextNode(groupName(k))); h.appendChild(cnt);
+    h.appendChild(el("span", "grow")); h.appendChild(more);
+    var l = el("div", "grp-l");
+    g.appendChild(h); g.appendChild(l);
+    more.addEventListener("click", function () {
+      expanded[k] = !expanded[k];
+      try { localStorage.setItem("al.expanded", JSON.stringify(expanded)); } catch (e) {}
+      renderNow(Date.now());
+    });
+    return { el: g, list: l, count: cnt, more: more };
+  }
   function renderNow(now) {
-    var box = $("now"), keep = {};
-    var emptyEl = box.querySelector(".empty");
+    var box = $("now"), keep = {}, by = {};
+    var emptyEl = box.querySelector(":scope > .empty");
     if (items.length && emptyEl) emptyEl.remove();
-    items.forEach(function (it, i) {
-      keep[it.key] = true;
-      var cd = cards[it.key], fresh = !cd;
-      if (fresh) { cd = cards[it.key] = makeCard(it); }
-      cd.leaving = false; cd.el.classList.remove("leave");
-      paintCard(cd, it, now);
-      var at = box.children[i];
-      if (at !== cd.el) box.insertBefore(cd.el, at || null);
-      if (fresh) requestAnimationFrame(function () { requestAnimationFrame(function () { cd.el.classList.remove("enter"); }); });
+    items.forEach(function (it) { var g = it.group || it.type; (by[g] = by[g] || []).push(it); });
+    var order = GROUP_ORDER.filter(function (k) { return by[k]; });
+    order.forEach(function (k, gi) {
+      var g = groups[k] || (groups[k] = makeGroup(k)), list = by[k];
+      if (box.children[gi] !== g.el) box.insertBefore(g.el, box.children[gi] || null);
+      var open = expanded[k] || list.length <= PEEK + 1, shown = open ? list : list.slice(0, PEEK);
+      setText(g.count, String(list.length));
+      g.more.hidden = list.length <= PEEK + 1;
+      setText(g.more, open ? "Show fewer" : "Show all " + list.length);
+      shown.forEach(function (it, i) {
+        keep[it.key] = true;
+        var cd = cards[it.key], fresh = !cd;
+        if (fresh) cd = cards[it.key] = makeCard(it);
+        cd.leaving = false; cd.el.classList.remove("leave");
+        paintCard(cd, it, now);
+        if (g.list.children[i] !== cd.el) g.list.insertBefore(cd.el, g.list.children[i] || null);
+        if (fresh) requestAnimationFrame(function () { requestAnimationFrame(function () { cd.el.classList.remove("enter"); }); });
+      });
     });
     Object.keys(cards).forEach(function (k) {
       if (keep[k] || cards[k].leaving) return;
       var cd = cards[k]; cd.leaving = true; cd.el.classList.add("leave");
       setTimeout(function () { if (cd.leaving) { cd.el.remove(); delete cards[k]; } }, 260);
     });
+    Object.keys(groups).forEach(function (k) {
+      if (by[k]) return;
+      var g = groups[k]; delete groups[k];
+      setTimeout(function () { g.el.remove(); }, 270);
+    });
     if (!items.length) {
       var idle = "Nothing running right now. Start a search and it shows up here.";
       if (emptyEl) setText(emptyEl, idle);
-      else setTimeout(function () { if (!items.length && !box.querySelector(".empty")) box.appendChild(el("div", "empty", idle)); }, 280);
+      else setTimeout(function () { if (!items.length && !box.querySelector(":scope > .empty")) box.appendChild(el("div", "empty", idle)); }, 280);
     }
-    setText($("nowCount"), items.length ? plural(items.length, "thing", "things") + " going on" : "");
+    setText($("nowCount"), items.length ? String(items.length) : "");
   }
   function tickNow(now) {
-    items.forEach(function (it) { var cd = cards[it.key]; if (cd && !cd.leaving) paintCard(cd, it, now); });
+    items.forEach(function (it) { var cd = cards[it.key]; if (cd && !cd.leaving && cd.el.isConnected) paintCard(cd, it, now); });
   }
+
+  // ---- tabs ----
+  var tab = "now";
+  try { tab = localStorage.getItem("al.tab") === "recent" ? "recent" : "now"; } catch (e) {}
+  function showTab(t, scroll) {
+    tab = t;
+    try { localStorage.setItem("al.tab", t); } catch (e) {}
+    $("tabNow").setAttribute("aria-selected", String(t === "now"));
+    $("tabRecent").setAttribute("aria-selected", String(t === "recent"));
+    $("pNow").hidden = t !== "now";
+    $("pRecent").hidden = t !== "recent";
+    if (scroll) window.scrollTo({ top: 0 });
+  }
+  $("tabNow").addEventListener("click", function () { showTab("now", true); });
+  $("tabRecent").addEventListener("click", function () { showTab("recent", true); });
+  showTab(tab, false);
 
   // ---- pulse strip and colour key ----
   function counts() {
@@ -515,9 +622,17 @@
       barEls[t.k].style.flexGrow = String(c[t.k] || 0);
       var r = recentCount[t.k] || 0, n = c[t.k] || 0;
       setText(keyEms[t.k], n ? n + " now" : r ? r + " recent" : "");
-      if (n) { var s = el("span", "", n + " " + t.name.toLowerCase()); s.style.setProperty("--c", cvar(t.k)); parts.push(s); }
+      if (n) {
+        var s = el("span", "", n + " " + t.name.toLowerCase()); s.style.setProperty("--c", cvar(t.k));
+        s.title = "Jump to " + t.name.toLowerCase();
+        s.addEventListener("click", function () {
+          showTab("now", false);
+          var g = $("g-" + t.k) || $("g-q-download") || $("g-q-search") || $("g-q-work"); if (t.k !== "waiting") g = $("g-" + t.k); if (g) g.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+        parts.push(s);
+      }
     });
-    chips.replaceChildren.apply(chips, parts.length ? parts : [el("span", "", "All quiet")]);
+    chips.replaceChildren.apply(chips, parts.length ? parts : [el("span", "quiet", "All quiet")]);
     if (!parts.length) chips.firstChild.style.setProperty("--c", "var(--c-background)");
   }
 
@@ -654,6 +769,7 @@
         Object.keys(samples).forEach(function (k) { if (samples[k].seen !== at) delete samples[k]; });
         recent = buildRecent(s, e);
         recentCount = {}; recent.forEach(function (x) { recentCount[x.type] = (recentCount[x.type] || 0) + 1; });
+        setText($("recentCount"), recent.length ? String(recent.length) : "");
         renderNow(at); renderFilters(); renderRecent(at, firstDone); renderStrip();
         firstDone = true;
       }
