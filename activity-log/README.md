@@ -26,7 +26,7 @@ Plus `pages.add` for the page itself.
 
 | Setting | Default | |
 |---|---|---|
-| Refresh every (seconds) | 3 | 2 to 60 |
+| Refresh every (seconds) | 5 | 2 to 60. In between, the page estimates progress |
 | Show downloads | on | Active downloads and imports under Now |
 | Show background work | off | Scheduled upkeep jobs too |
 | Recent entries | 40 | 10 to 200 |

@@ -5,63 +5,174 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Live Activity</title>
 <style>
+  /* Tokens follow HolyArrs' own (lib/core/tokens.css): surfaces, lines, radii, motion. */
   :root {
-    --bg: #f6f7f9; --panel: #ffffff; --line: #e3e6ec; --text: #161a22; --muted: #667085;
-    --accent: #3b6cf6; --ok: #138a52; --warn: #b7791f; --fail: #d1373f; --track: #e9edf3;
+    --font: 'Geist Variable', 'Geist', -apple-system, BlinkMacSystemFont, 'SF Pro Text', ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
+    --r-sm: 6px; --r-btn: 10px; --r-card: 12px; --r-panel: 16px; --r-pill: 999px;
+    --dur-fast: 150ms; --dur: 240ms; --dur-slow: 360ms;
+    --ease-out: cubic-bezier(.22, 1, .36, 1); --ease-in: cubic-bezier(.4, 0, 1, 1);
+
+    --bg: #ffffff; --surface-1: #ffffff; --surface-2: #f2f2f4; --surface-3: #e9e9ec;
+    --line: rgb(0 0 0 / 8%); --line-strong: rgb(0 0 0 / 16%);
+    --text: #1d1d1f; --text-muted: #6e6e73; --text-faint: #8e8e93;
+    --accent: #e5352b; --ok: #248a3d; --fail: #d70015;
+    --shadow-card: 0 1px 2px rgb(0 0 0 / 6%), 0 4px 12px rgb(0 0 0 / 6%);
+    --shadow-pop: 0 24px 64px rgb(0 0 0 / 22%);
+    --glass: rgb(255 255 255 / 82%);
+
+    /* One colour per kind of activity. */
+    --c-search: #0071e3; --c-pick: #8944ab; --c-download: #4f46e5; --c-import: #248a3d;
+    --c-upgrade: #0e7f95; --c-added: #0f8a83; --c-waiting: #b25000; --c-decision: #c2185b;
+    --c-failed: #d70015; --c-library: #8a6d4a; --c-background: #8e8e93;
     color-scheme: light;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0e1116; --panel: #161a21; --line: #262c36; --text: #e8ebf1; --muted: #8b93a3;
-      --accent: #6b93ff; --ok: #3ccb84; --warn: #e5b04a; --fail: #ff6b72; --track: #232935;
+      --bg: #0b0b0c; --surface-1: #161618; --surface-2: #1e1e21; --surface-3: #2a2a2e;
+      --line: rgb(255 255 255 / 9%); --line-strong: rgb(255 255 255 / 18%);
+      --text: #f5f5f7; --text-muted: #a1a1a6; --text-faint: #7c7c80;
+      --accent: #ff453a; --ok: #30d158; --fail: #ff6961;
+      --shadow-card: 0 1px 2px rgb(0 0 0 / 30%), 0 4px 12px rgb(0 0 0 / 28%), 0 0 0 1px var(--line);
+      --shadow-pop: 0 24px 64px rgb(0 0 0 / 56%), 0 0 0 1px var(--line);
+      --glass: rgb(30 30 33 / 78%);
+
+      --c-search: #409cff; --c-pick: #bf5af2; --c-download: #7d7aff; --c-import: #30d158;
+      --c-upgrade: #40c8e0; --c-added: #66d4cf; --c-waiting: #ffb340; --c-decision: #ff4f9a;
+      --c-failed: #ff6961; --c-library: #c9a77c; --c-background: #8e8e93;
       color-scheme: dark;
     }
   }
+
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: var(--bg); color: var(--text);
-    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 920px; margin: 0 auto; padding: 20px 16px 48px; }
-  header { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
-  h1 { font-size: 20px; margin: 0; font-weight: 650; }
-  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-left: auto; }
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-  .dot.on { background: var(--ok); animation: pulse 2s infinite; }
-  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
-  @media (prefers-reduced-motion: reduce) { .dot.on, .bar.busy i { animation: none; } }
-  h2 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
-    margin: 26px 0 8px; font-weight: 600; display: flex; gap: 8px; align-items: baseline; }
-  h2 .n { font-weight: 500; letter-spacing: 0; text-transform: none; }
-  .list { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
-  .row { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; padding: 11px 14px; align-items: start; }
-  .row + .row { border-top: 1px solid var(--line); }
-  .ic { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
-    background: var(--track); color: var(--muted); font-size: 14px; }
-  .ic.search { color: var(--accent); } .ic.ok { color: var(--ok); } .ic.warn { color: var(--warn); }
-  .ic.fail { color: var(--fail); } .ic.dl { color: var(--accent); }
-  .main { min-width: 0; }
-  .what { font-weight: 600; overflow-wrap: anywhere; }
-  .what .ep { font-weight: 500; color: var(--muted); }
-  .sub { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
-  .sub.fail { color: var(--fail); } .sub.warn { color: var(--warn); }
-  .side { text-align: right; font-size: 12px; color: var(--muted); white-space: nowrap; }
-  .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 6px;
-    background: var(--track); color: var(--muted); margin-left: 6px; font-weight: 500; vertical-align: 1px; }
-  .bar { height: 4px; border-radius: 2px; background: var(--track); margin-top: 7px; overflow: hidden; position: relative; }
-  .bar i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 2px; transition: width .6s; }
-  .bar.busy i { width: 30% !important; animation: slide 1.4s ease-in-out infinite; }
-  .bar.warn i { background: var(--warn); }
-  @keyframes slide { from { left: -30% } to { left: 100% } }
-  .empty { padding: 16px 14px; color: var(--muted); }
-  .banner { display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: 10px;
-    background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--text); font-size: 13px; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body { font: 400 14px/1.45 var(--font); letter-spacing: -0.006em; -webkit-font-smoothing: antialiased; }
+  main { max-width: 980px; margin: 0 auto; padding: 24px clamp(16px, 3vw, 40px) 56px; }
+  svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  /* ---- header ---- */
+  header { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  h1 { font: 700 28px/1.15 var(--font); letter-spacing: -0.02em; margin: 0; }
+  .grow { flex: 1; }
+  .sync { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 8px;
+    border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-muted); font: 500 12px/1 var(--font); }
+  .ring { width: 18px; height: 18px; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 2.5; }
+  .ring .track { stroke: var(--line-strong); }
+  .ring .arc { stroke: var(--ok); stroke-linecap: round; stroke-dasharray: 44; stroke-dashoffset: 0; transition: stroke-dashoffset 1s linear; }
+  .sync.off .arc { stroke: var(--fail); }
+
+  /* ---- colour key ---- */
+  .key { position: relative; }
+  .key > button { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 12px;
+    border: 1px solid var(--line-strong); border-radius: var(--r-pill); background: var(--surface-1); color: var(--text);
+    font: 500 12px/1 var(--font); cursor: pointer; transition: background var(--dur-fast) var(--ease-out); }
+  .key > button:hover, .key.open > button { background: var(--surface-2); }
+  .dots { display: inline-flex; }
+  .dots i { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--surface-1); margin-left: -4px; }
+  .dots i:first-child { margin-left: 0; }
+  .pop { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; width: min(380px, calc(100vw - 32px));
+    padding: 8px; border-radius: var(--r-panel); background: var(--glass); box-shadow: var(--shadow-pop);
+    -webkit-backdrop-filter: blur(24px) saturate(1.6); backdrop-filter: blur(24px) saturate(1.6);
+    opacity: 0; transform: translateY(-4px) scale(.98); transform-origin: top right; pointer-events: none;
+    transition: opacity var(--dur-fast) var(--ease-in), transform var(--dur-fast) var(--ease-in); }
+  .key:hover .pop, .key:focus-within .pop, .key.open .pop { opacity: 1; transform: none; pointer-events: auto;
+    transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
+  .pop h3 { margin: 6px 10px 8px; font: 600 11px/1.25 var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+  .kitem { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 7px 10px; border-radius: var(--r-btn); }
+  .kitem:hover { background: color-mix(in srgb, var(--c) 10%, transparent); }
+  .kitem .tile { width: 30px; height: 30px; }
+  .kitem b { display: block; font: 600 13px/1.3 var(--font); }
+  .kitem span { display: block; font: 400 12px/1.35 var(--font); color: var(--text-muted); }
+  .kitem em { font: 600 11px/1 var(--font); font-style: normal; color: var(--c); padding: 4px 8px; border-radius: var(--r-pill);
+    background: color-mix(in srgb, var(--c) 14%, transparent); white-space: nowrap; }
+  .kitem em:empty { display: none; }
+
+  /* ---- pulse strip: what's going on, at a glance ---- */
+  .strip { margin: 20px 0 6px; }
+  .bars { display: flex; gap: 3px; height: 6px; border-radius: var(--r-pill); overflow: hidden; background: var(--surface-2); }
+  .bars i { background: var(--c); flex: 0 0 0; transition: flex-grow var(--dur-slow) var(--ease-out); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; min-height: 18px; color: var(--text-muted); font: 500 12px/1.4 var(--font); }
+  .chips span { display: inline-flex; align-items: center; gap: 6px; }
+  .chips span::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 22%, transparent); }
+
+  h2 { display: flex; align-items: baseline; gap: 8px; margin: 28px 0 10px; font: 600 19px/1.25 var(--font); letter-spacing: -0.014em; }
+  h2 small { font: 500 13px/1 var(--font); color: var(--text-muted); letter-spacing: 0; }
+
+  /* ---- Now: cards ---- */
+  .now { display: grid; gap: 8px; }
+  .card { position: relative; display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center;
+    padding: 12px 14px 12px 16px; border-radius: var(--r-card); background: var(--surface-1); box-shadow: var(--shadow-card);
+    overflow: hidden; transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
+  .card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--c); }
+  .card::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--c) 9%, transparent), transparent 55%); }
+  .card.enter { opacity: 0; transform: translateY(6px); }
+  .card.leave { opacity: 0; transform: scale(.98); transition-timing-function: var(--ease-in); }
+  .tile { position: relative; width: 40px; height: 40px; border-radius: var(--r-btn); display: grid; place-items: center;
+    color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
+  .tile svg.i { width: 18px; height: 18px; }
+  .kitem .tile svg.i { width: 15px; height: 15px; }
+  .card.live .tile::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; border: 1.5px solid var(--c); opacity: 0;
+    animation: halo 2.4s var(--ease-out) infinite; }
+  @keyframes halo { 0% { opacity: .55; transform: scale(1); } 100% { opacity: 0; transform: scale(1.35); } }
+  .body { min-width: 0; position: relative; z-index: 1; }
+  .what { font: 600 15px/1.3 var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .what .ep { font-weight: 500; color: var(--text-muted); margin-left: 6px; }
+  .sub { margin-top: 2px; font: 400 13px/1.35 var(--font); color: var(--text-muted); overflow-wrap: anywhere; }
+  .sub b { color: var(--c); font-weight: 600; }
+  .side { position: relative; z-index: 1; display: grid; justify-items: end; gap: 3px; font: 500 12px/1.3 var(--font); color: var(--text-muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .side .big { font: 600 15px/1.2 var(--font); color: var(--text); }
+  .bar { grid-column: 2 / 4; position: relative; height: 4px; margin-top: -4px; border-radius: var(--r-pill); background: var(--surface-3); overflow: hidden; z-index: 1; }
+  .bar i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); border-radius: inherit;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--c) 70%, transparent), var(--c)); transition: transform 1s linear; }
+  .bar i::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, rgb(255 255 255 / 35%), transparent);
+    transform: translateX(-100%); animation: sheen 2.2s ease-in-out infinite; }
+  .bar.busy i { transform: none !important; width: 35%; transition: none; animation: slide 1.6s var(--ease-out) infinite; }
+  .bar.busy i::after { display: none; }
+  @keyframes sheen { to { transform: translateX(100%); } }
+  @keyframes slide { from { left: -35%; } to { left: 100%; } }
+  .bar[hidden] { display: none; }
+  .empty { padding: 28px 16px; border: 1px dashed var(--line-strong); border-radius: var(--r-card); text-align: center; color: var(--text-muted); }
+
+  /* ---- Recent: timeline ---- */
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 12px; }
+  .filters button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; cursor: pointer;
+    font: 500 13px/1 var(--font); border-radius: var(--r-pill); border: 0; background: var(--surface-2); color: var(--text);
+    transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+  .filters button i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .filters button:hover { background: var(--surface-3); }
+  .filters button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+  .tl { position: relative; padding-left: 24px; }
+  .tl::before { content: ""; position: absolute; left: 7px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--line); }
+  .ev { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 9px 12px; margin-bottom: 2px; border-radius: var(--r-btn);
+    transition: background var(--dur-fast) var(--ease-out); }
+  .ev:hover { background: var(--surface-2); }
+  .ev::before { content: ""; position: absolute; left: -22px; top: 14px; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--c); box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px color-mix(in srgb, var(--c) 25%, transparent); }
+  .ev.fresh { animation: fresh 2.4s var(--ease-out); }
+  .ev.fresh::before { animation: pop .5s var(--ease-out); }
+  @keyframes fresh { 0% { background: color-mix(in srgb, var(--c) 18%, transparent); } 100% { background: transparent; } }
+  @keyframes pop { 0% { transform: scale(0); } 60% { transform: scale(1.3); } 100% { transform: scale(1); } }
+  .ev .what { font-size: 14px; }
+  .ev .tag { font: 600 11px/1 var(--font); color: var(--c); margin-right: 6px; text-transform: uppercase; letter-spacing: .04em; }
+  .ev .side { align-self: start; }
+  .banner { display: none; margin-top: 16px; padding: 10px 14px; border-radius: var(--r-btn); font: 500 13px/1.4 var(--font);
+    background: color-mix(in srgb, var(--c-waiting) 14%, transparent); color: var(--text); }
   .banner.show { display: block; }
-  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; }
-  .filters button { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
-    border: 1px solid var(--line); background: var(--panel); color: var(--muted); }
-  .filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+
   @media (max-width: 560px) {
-    .row { grid-template-columns: 28px 1fr; }
-    .side { grid-column: 2; text-align: left; }
+    .card { grid-template-columns: 36px 1fr; }
+    .tile { width: 36px; height: 36px; }
+    .side { grid-column: 2; justify-items: start; grid-auto-flow: column; gap: 10px; }
+    .bar { grid-column: 1 / 3; }
+    .what { white-space: normal; }
+    .pop { left: 0; right: auto; transform-origin: top left; }
+    .ev { grid-template-columns: 1fr; gap: 2px; }
+    .ev .side { grid-row: 1; justify-items: start; grid-auto-flow: column; gap: 8px; }
+    .ev .side .big { font: 600 12px/1.3 var(--font); color: var(--text-muted); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
   }
 </style>
 </head>
@@ -69,29 +180,70 @@
 <main>
   <header>
     <h1>Live Activity</h1>
-    <span class="live"><span class="dot" id="dot"></span><span id="status">Connecting…</span></span>
+    <span class="grow"></span>
+    <span class="sync" id="sync" title="Time until the next check with HolyArrs. In between, progress is estimated.">
+      <svg class="ring" viewBox="0 0 18 18"><circle class="track" cx="9" cy="9" r="7"/><circle class="arc" id="arc" cx="9" cy="9" r="7"/></svg>
+      <span id="syncText">Connecting…</span>
+    </span>
+    <div class="key" id="key">
+      <button type="button" id="keyBtn" aria-expanded="false" aria-controls="keyPop"><span class="dots" id="keyDots"></span>Colour key</button>
+      <div class="pop" id="keyPop" role="dialog" aria-label="What each colour means"><h3>What each colour means</h3><div id="keyList"></div></div>
+    </div>
   </header>
   <div class="banner" id="banner"></div>
 
-  <h2>Now <span class="n" id="nowCount"></span></h2>
-  <div class="list" id="now"><div class="empty">Loading…</div></div>
+  <div class="strip"><div class="bars" id="bars"></div><div class="chips" id="chips"></div></div>
+
+  <h2>Now <small id="nowCount"></small></h2>
+  <div class="now" id="now"><div class="empty">Loading…</div></div>
 
   <h2>Recent</h2>
   <div class="filters" id="filters"></div>
-  <div class="list" id="recent"><div class="empty">Loading…</div></div>
+  <div class="tl" id="recent"><div class="empty">Loading…</div></div>
 </main>
 <script>
 (function () {
   "use strict";
-  var CFG = /*SETTINGS*/null || { refresh_sec: 3, show_background: false, show_downloads: true, recent_count: 40 };
-  var REFRESH = Math.max(2, CFG.refresh_sec || 3) * 1000;
+  var CFG = /*SETTINGS*/null || { refresh_sec: 5, show_background: false, show_downloads: true, recent_count: 40 };
+  var REFRESH = Math.max(2, CFG.refresh_sec || 5) * 1000;
+  var IDLE_REFRESH = Math.max(REFRESH, Math.min(REFRESH * 2, 10000));
+
+  // ---- the kinds of activity, each with its own colour ----
+  var ICON = {
+    search: "M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM21 21l-4.35-4.35",
+    pick: "M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z",
+    download: "M12 3v12M7 10l5 5 5-5M5 21h14",
+    import: "M20 6 9 17l-5-5",
+    upgrade: "M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9zM19 17v4M17 19h4",
+    added: "M12 5v14M5 12h14",
+    waiting: "M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18zM12 7v5l3 2",
+    decision: "M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z",
+    failed: "M18 6 6 18M6 6l12 12",
+    library: "M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z",
+    background: "M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"
+  };
+  var TYPES = [
+    { k: "search", name: "Searching", about: "Looking through your sources for a release." },
+    { k: "pick", name: "Picked", about: "A release was chosen and sent to the downloader." },
+    { k: "download", name: "Downloading", about: "On its way: progress, speed and time left." },
+    { k: "import", name: "Importing", about: "Files going into your library, or already in." },
+    { k: "upgrade", name: "Upgraded", about: "A better copy replaced the one you had." },
+    { k: "added", name: "Added", about: "A new title was added to your library." },
+    { k: "waiting", name: "Waiting", about: "Held back, queued, stalled or paused." },
+    { k: "decision", name: "Needs you", about: "HolyArrs waits for your decision." },
+    { k: "failed", name: "Failed", about: "A search, download or import went wrong." },
+    { k: "library", name: "Library work", about: "Renaming, moving, scanning and subtitles." },
+    { k: "background", name: "Background", about: "Scheduled upkeep, shown when turned on." }
+  ];
+  var TYPE = {}; TYPES.forEach(function (t) { TYPE[t.k] = t; });
+  function cvar(k) { return "var(--c-" + k + ")"; }
 
   // ---- talking to HolyArrs: postMessage to the app, which runs the call as this plugin ----
   var seq = 0, waiting = {};
   window.addEventListener("message", function (e) {
     if (e.source !== window.parent) return;
     var d = e.data;
-    if (!d || typeof d !== "object" || !(d.id in waiting) || d.player) return;
+    if (!d || typeof d !== "object" || d.player || !Object.prototype.hasOwnProperty.call(waiting, d.id)) return;
     var w = waiting[d.id]; delete waiting[d.id]; clearTimeout(w.t);
     w.ok({ status: d.status, body: d.body });
   });
@@ -103,7 +255,7 @@
     });
   }
 
-  // ---- small helpers ----
+  // ---- helpers ----
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
     var n = document.createElement(tag);
@@ -111,144 +263,262 @@
     if (text != null) n.textContent = text;
     return n;
   }
+  var SVGNS = "http://www.w3.org/2000/svg";
+  function icon(k) {
+    var s = document.createElementNS(SVGNS, "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("class", "i");
+    var p = document.createElementNS(SVGNS, "path"); p.setAttribute("d", ICON[k] || ICON.background); s.appendChild(p);
+    return s;
+  }
+  function tile(k) { var t = el("div", "tile"); t.appendChild(icon(k)); return t; }
+  function setText(n, v) { v = v == null ? "" : String(v); if (n.textContent !== v) n.textContent = v; }
   function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
-  function ago(iso) {
-    if (!iso) return "";
-    var s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
-    if (s < 45) return "just now";
-    if (s < 3600) return Math.round(s / 60) + " min ago";
-    if (s < 86400) return Math.round(s / 3600) + " h ago";
-    return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  function ms(iso) { var t = iso ? Date.parse(iso) : NaN; return isNaN(t) ? null : t; }
+  function ago(t, now) {
+    if (t == null) return "";
+    var s = Math.max(0, (now - t) / 1000);
+    if (s < 10) return "just now";
+    if (s < 60) return Math.floor(s) + "s ago";
+    if (s < 3600) return Math.floor(s / 60) + " min ago";
+    if (s < 86400) return Math.floor(s / 3600) + " h ago";
+    return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   }
-  function clock(iso) { return iso ? new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : ""; }
-  function since(iso) {
-    if (!iso) return "";
-    var s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
-    return s < 60 ? s + "s" : Math.floor(s / 60) + "m " + (s % 60) + "s";
+  function clock(t) { return t == null ? "" : new Date(t).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }); }
+  function elapsed(t, now) {
+    if (t == null) return "";
+    var s = Math.max(0, Math.floor((now - t) / 1000));
+    if (s < 60) return s + "s";
+    if (s < 3600) return Math.floor(s / 60) + "m " + (s % 60 < 10 ? "0" : "") + (s % 60) + "s";
+    return Math.floor(s / 3600) + "h " + Math.floor((s % 3600) / 60) + "m";
   }
-  function dur(sec) {
-    if (sec == null || sec < 0) return "";
-    if (sec < 60) return "under a minute";
-    if (sec < 3600) return Math.round(sec / 60) + " min";
-    var h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
-    return h + " h" + (m ? " " + m + " min" : "");
+  function left(sec) {
+    if (sec == null) return "";
+    if (sec < 1) return "almost done";
+    if (sec < 60) return Math.ceil(sec) + "s left";
+    if (sec < 3600) return Math.floor(sec / 60) + "m " + (Math.floor(sec % 60) < 10 ? "0" : "") + Math.floor(sec % 60) + "s left";
+    return Math.floor(sec / 3600) + "h " + Math.floor((sec % 3600) / 60) + "m left";
   }
   function speed(b) {
     if (!b) return "";
     if (b >= 1048576) return (b / 1048576).toFixed(1) + " MB/s";
     return Math.round(b / 1024) + " KB/s";
   }
-  function pct(p) { return Math.round(Math.min(1, Math.max(0, p || 0)) * 100) + "%"; }
-  // "S01" alone is a whole season.
-  function epLabel(ep) {
-    if (!ep) return "";
-    var m = /^S(\d+)$/.exec(ep);
-    return m ? "Season " + Number(m[1]) : ep;
-  }
+  function clamp01(p) { return Math.min(1, Math.max(0, p || 0)); }
+  function pct(p) { return Math.floor(clamp01(p) * 100) + "%"; }
+  function epLabel(ep) { if (!ep) return ""; var m = /^S(\d+)$/.exec(ep); return m ? "Season " + Number(m[1]) : ep; }
 
-  function row(icon, tone, what, ep, sub, subTone, side, bar) {
-    var r = el("div", "row");
-    r.appendChild(el("div", "ic " + (tone || ""), icon));
-    var m = el("div", "main");
-    var w = el("div", "what", what);
-    if (ep) { w.appendChild(document.createTextNode(" ")); w.appendChild(el("span", "ep", ep)); }
-    m.appendChild(w);
-    if (sub) m.appendChild(el("div", "sub" + (subTone ? " " + subTone : ""), sub));
-    if (bar) {
-      var b = el("div", "bar" + (bar.busy ? " busy" : "") + (bar.warn ? " warn" : ""));
-      var i = el("i"); i.style.width = pct(bar.p); b.appendChild(i); m.appendChild(b);
+  // ---- extrapolation: what we can work out between two checks ----
+  // Each running item keeps its last two samples. Between checks the page moves
+  // progress on at the speed it saw, and the next check corrects it.
+  var samples = {};
+  function sample(key, p, at) {
+    var s = samples[key];
+    if (!s) { samples[key] = { p: p, at: at, rate: 0 }; return samples[key]; }
+    if (p !== s.p) {
+      var dt = (at - s.at) / 1000;
+      var r = dt > 0 ? (p - s.p) / dt : 0;
+      s.rate = r > 0 ? (s.rate ? s.rate * 0.4 + r * 0.6 : r) : 0;
+      s.p = p; s.at = at;
     }
-    r.appendChild(m);
-    var s = el("div", "side");
-    (side || []).forEach(function (x, k) { if (k) s.appendChild(el("br")); s.appendChild(document.createTextNode(x)); });
-    r.appendChild(s);
-    return r;
+    s.seen = at;
+    return s;
+  }
+  function guess(s, now, cap) {
+    if (!s || !s.rate) return s ? s.p : 0;
+    return Math.min(cap, s.p + s.rate * (now - s.at) / 1000);
   }
 
   // ---- what counts as user-facing work ----
   var SEARCH_KINDS = { search_slot: 1, search_season: 1, search_album: 1, search_missing: 1, feed_check: 1 };
-  // Work people start or care about, in plain words. Anything else is background upkeep.
-  var JOB_WORDS = {
-    grab: "Sending a release to the downloader",
-    import_download: "Importing a download",
-    rename_files: "Renaming files",
-    move_title: "Moving a title to another folder",
-    scan_title: "Looking at a title's files",
-    rescan_title: "Looking at a title's files",
-    refresh_title: "Refreshing a title's details",
-    subtitle_search: "Searching for subtitles",
-    subtitle_translate: "Translating subtitles",
-    subtitle_make: "Making subtitles",
-    adopt_library: "Adding folders found on disk",
-    scan_library_folder: "Scanning a Library folder",
-    release_check: "Checking a release"
+  var JOBS = {
+    grab: ["pick", "Sending a release to the downloader"],
+    import_download: ["import", "Importing a download"],
+    rename_files: ["library", "Renaming files"],
+    move_title: ["library", "Moving a title to another folder"],
+    scan_title: ["library", "Looking at a title's files"],
+    rescan_title: ["library", "Looking at a title's files"],
+    refresh_title: ["library", "Refreshing a title's details"],
+    subtitle_search: ["library", "Searching for subtitles"],
+    subtitle_translate: ["library", "Translating subtitles"],
+    subtitle_make: ["library", "Making subtitles"],
+    adopt_library: ["library", "Adding folders found on disk"],
+    scan_library_folder: ["library", "Scanning a Library folder"],
+    release_check: ["search", "Checking a release"]
   };
-
   function searchLine(s) {
-    var what = s.title_name || (s.kind === "search_missing" ? "Missing titles" : s.kind === "feed_check" ? "Source feeds" : "a title");
+    var what = s.title_name || (s.kind === "search_missing" ? "Everything missing" : s.kind === "feed_check" ? "Source feeds" : "A title");
     var ep = s.album || epLabel(s.episode);
     if (s.kind === "search_season" && s.episode && !/^S\d+$/.test(s.episode)) ep = "Season " + s.episode;
     if (s.version) ep = (ep ? ep + " · " : "") + s.version;
     return { what: what, ep: ep };
   }
   function searchVerb(s) {
-    if (s.kind === "search_missing") return "Search for everything missing";
+    if (s.kind === "search_missing") return "Searching for everything missing";
     if (s.kind === "feed_check") return "Reading the newest releases from your sources";
-    if (s.kind === "search_season") return s.episode ? "Searching for the whole season" : "Searching for the season";
+    if (s.kind === "search_season") return "Searching for the whole season";
     if (s.kind === "search_album") return "Searching for the album";
     return s.episode ? "Searching for the episode" : "Searching";
   }
+  function hidden(s) {
+    return !CFG.show_background && (s.kind === "feed_check" || (s.kind === "search_missing" && !s.by_hand));
+  }
 
-  function renderNow(searches, jobs, downloads) {
-    var box = $("now"), rows = [];
+  // Turns one check's answers into the cards under Now. Each card has a
+  // live(now) that works out its moving parts between checks.
+  function nowItems(searches, jobs, downloads, at) {
+    var out = [];
     (searches && searches.running || []).forEach(function (s) {
-      if (s.kind === "feed_check" && !CFG.show_background) return;
-      if (s.kind === "search_missing" && !s.by_hand && !CFG.show_background) return;
-      var l = searchLine(s), queued = s.state === "queued";
-      var sub = queued ? "Waiting its turn" : searchVerb(s);
-      if (!queued && s.note) sub += " · " + s.note;
-      if (s.only_show) sub += " · just listing releases";
-      var side = [queued ? "queued" : since(s.started_at)];
-      if (s.by_hand) side.push("by hand");
-      rows.push(row("⌕", "search", l.what, l.ep, sub, "", side,
-        queued ? null : { p: s.progress, busy: !s.progress }));
+      if (hidden(s)) return;
+      var l = searchLine(s), queued = s.state === "queued", key = "s" + s.job_id;
+      var smp = queued ? null : sample(key, s.progress || 0, at), start = ms(s.started_at);
+      out.push({ key: key, type: "search", what: l.what, ep: l.ep, running: !queued, live: function (now) {
+        var sub = queued ? "Waiting its turn" : searchVerb(s);
+        if (!queued && s.note) sub += " · " + s.note;
+        if (s.only_show) sub += " · just listing releases";
+        var p = guess(smp, now, Math.min(0.97, (smp ? smp.p : 0) + 0.3));
+        var small = queued ? "" : p > 0 ? elapsed(start, now) : "";
+        if (!queued && s.by_hand) small = small ? "by hand · " + small : "by hand";
+        return { sub: sub, big: queued ? "Queued" : p > 0 ? pct(p) : elapsed(start, now), small: small,
+          bar: queued ? null : p > 0 ? p : "busy" };
+      } });
     });
     (jobs && jobs.jobs || []).forEach(function (j) {
       if (SEARCH_KINDS[j.kind]) return;
-      var words = JOB_WORDS[j.kind];
-      if (!words) { if (!CFG.show_background) return; words = j.label || j.kind.replace(/_/g, " "); }
-      // Imports also show on their download below, with the title's name.
-      if (j.kind === "import_download" && CFG.show_downloads) return;
-      var queued = j.state === "queued";
-      var sub = queued ? "Waiting its turn" : (j.note || "Working");
-      rows.push(row(words === JOB_WORDS[j.kind] ? "⚙" : "·", "", words, "", sub, "",
-        [queued ? "queued" : since(j.started_at)], queued ? null : { p: j.progress, busy: !j.progress }));
+      var map = JOBS[j.kind], type, words;
+      if (map) { type = map[0]; words = map[1]; }
+      else { if (!CFG.show_background) return; type = "background"; words = j.label || j.kind.replace(/_/g, " "); }
+      if (j.kind === "import_download" && CFG.show_downloads) return; // shown on its download, with the title
+      var queued = j.state === "queued", key = "j" + j.id;
+      var smp = queued ? null : sample(key, j.progress || 0, at), start = ms(j.started_at);
+      out.push({ key: key, type: type, what: words, ep: "", running: !queued, live: function (now) {
+        var p = guess(smp, now, Math.min(0.97, (smp ? smp.p : 0) + 0.3));
+        return { sub: queued ? "Waiting its turn" : (j.note || "Working"), big: queued ? "Queued" : p > 0 ? pct(p) : elapsed(start, now),
+          small: queued ? "" : p > 0 ? elapsed(start, now) : "", bar: queued ? null : p > 0 ? p : "busy" };
+      } });
     });
     if (CFG.show_downloads) {
       (downloads && downloads.downloads || []).forEach(function (d) {
         if (d.client_item || d.outside) return;
         var importing = d.phase === "importing" || d.phase === "waiting_to_import" || d.phase === "needs_a_decision";
         if (!d.active && !importing) return;
-        var what = d.title || d.name || "A download";
+        var key = "d" + d.id, what = d.title || d.name || "A download";
         var ep = d.album || d.covers || (d.year ? String(d.year) : "");
-        var sub, tone = "", bar = null, icon = "↓", ic = "dl", side = [];
-        if (d.phase === "importing") { sub = "Importing into the library"; bar = { p: 0, busy: true }; icon = "⇣"; }
-        else if (d.phase === "waiting_to_import") { sub = "Downloaded · waiting to import"; }
-        else if (d.phase === "needs_a_decision") { sub = "Needs your decision before it is imported"; tone = "warn"; ic = "warn"; icon = "!"; }
-        else if (d.state === "stalled") { sub = d.text || "Stalled"; tone = "warn"; ic = "warn"; bar = { p: d.progress, warn: true }; }
-        else if (d.state === "paused") { sub = d.text || "Paused in the downloader"; bar = { p: d.progress, warn: true }; }
-        else if (d.state === "downloading") {
-          sub = "Downloading " + pct(d.progress);
-          if (d.eta != null && d.eta > 0) sub += " · " + dur(d.eta) + " left";
-          bar = { p: d.progress };
-          var sp = speed(d.speed); if (sp) side.push(sp);
-        } else { sub = d.label || d.text || "Waiting for the downloader"; bar = { p: 0, busy: true }; }
-        if (d.downloader) side.push(d.downloader);
-        rows.push(row(icon, ic, what, ep, sub, tone, side, bar));
+        var type = "download", fixed = null;
+        if (d.phase === "importing") { type = "import"; fixed = { sub: "Importing into the library", big: "Importing", bar: "busy" }; }
+        else if (d.phase === "waiting_to_import") { type = "waiting"; fixed = { sub: "Downloaded · waiting to import", big: "100%", bar: 1 }; }
+        else if (d.phase === "needs_a_decision") { type = "decision"; fixed = { sub: "Needs your decision before it is imported", big: "Needs you", bar: null }; }
+        else if (d.state === "stalled") { type = "waiting"; fixed = { sub: d.text || "Stalled", big: pct(d.progress), bar: clamp01(d.progress) }; }
+        else if (d.state === "paused") { type = "waiting"; fixed = { sub: d.text || "Paused in the downloader", big: pct(d.progress), bar: clamp01(d.progress) }; }
+        else if (d.state !== "downloading") { fixed = { sub: d.label || d.text || "Waiting for the downloader", big: "Starting", bar: "busy" }; }
+        var p0 = clamp01(d.progress), eta0 = d.eta != null && d.eta > 0 ? d.eta : null;
+        out.push({ key: key, type: type, what: what, ep: ep, running: !fixed || type === "import", live: function (now) {
+          var small = [d.downloader].filter(Boolean).join("");
+          if (fixed) return { sub: fixed.sub, big: fixed.big, small: small, bar: fixed.bar };
+          // Downloading: move on at the speed the downloader reported.
+          var dt = Math.max(0, (now - at) / 1000), p = p0;
+          if (d.size > 0 && d.speed > 0) p = Math.min(0.995, p0 + d.speed * dt / d.size);
+          else if (eta0) p = Math.min(0.995, p0 + (1 - p0) * Math.min(1, dt / eta0));
+          var eta = eta0 != null ? Math.max(0, eta0 - dt) : null;
+          var sub = "Downloading";
+          if (eta != null) sub += " · " + left(eta);
+          var sp = speed(d.speed);
+          return { sub: sub, big: pct(p), small: [sp, d.downloader].filter(Boolean).join(" · "), bar: p };
+        } });
       });
     }
-    box.replaceChildren.apply(box, rows.length ? rows : [el("div", "empty", "Nothing running right now.")]);
-    $("nowCount").textContent = rows.length ? plural(rows.length, "item", "items") : "";
+    return out;
+  }
+
+  // ---- keyed rendering: cards stay put and update in place ----
+  var cards = {};
+  function makeCard(it) {
+    var c = el("div", "card enter");
+    var t = tile(it.type);
+    var body = el("div", "body"), what = el("div", "what"), name = el("span"), ep = el("span", "ep"), sub = el("div", "sub");
+    what.appendChild(name); what.appendChild(ep); body.appendChild(what); body.appendChild(sub);
+    var side = el("div", "side"), big = el("span", "big"), small = el("span");
+    side.appendChild(big); side.appendChild(small);
+    var bar = el("div", "bar"), fill = el("i"); bar.appendChild(fill);
+    c.appendChild(t); c.appendChild(body); c.appendChild(side); c.appendChild(bar);
+    return { el: c, tile: t, name: name, ep: ep, sub: sub, big: big, small: small, bar: bar, fill: fill, type: null };
+  }
+  function paintCard(cd, it, now) {
+    if (cd.type !== it.type) {
+      cd.type = it.type;
+      cd.el.style.setProperty("--c", cvar(it.type));
+      cd.tile.replaceChildren(icon(it.type));
+    }
+    cd.el.classList.toggle("live", !!it.running);
+    setText(cd.name, it.what); setText(cd.ep, it.ep);
+    var v = it.live(now);
+    setText(cd.sub, v.sub); setText(cd.big, v.big); setText(cd.small, v.small);
+    cd.bar.hidden = v.bar == null;
+    var busy = v.bar === "busy";
+    cd.bar.classList.toggle("busy", busy);
+    if (!busy && v.bar != null) cd.fill.style.transform = "scaleX(" + clamp01(v.bar).toFixed(4) + ")";
+  }
+  var items = [];
+  function renderNow(now) {
+    var box = $("now"), keep = {};
+    var emptyEl = box.querySelector(".empty");
+    if (items.length && emptyEl) emptyEl.remove();
+    items.forEach(function (it, i) {
+      keep[it.key] = true;
+      var cd = cards[it.key], fresh = !cd;
+      if (fresh) { cd = cards[it.key] = makeCard(it); }
+      cd.leaving = false; cd.el.classList.remove("leave");
+      paintCard(cd, it, now);
+      var at = box.children[i];
+      if (at !== cd.el) box.insertBefore(cd.el, at || null);
+      if (fresh) requestAnimationFrame(function () { requestAnimationFrame(function () { cd.el.classList.remove("enter"); }); });
+    });
+    Object.keys(cards).forEach(function (k) {
+      if (keep[k] || cards[k].leaving) return;
+      var cd = cards[k]; cd.leaving = true; cd.el.classList.add("leave");
+      setTimeout(function () { if (cd.leaving) { cd.el.remove(); delete cards[k]; } }, 260);
+    });
+    if (!items.length) {
+      var idle = "Nothing running right now. Start a search and it shows up here.";
+      if (emptyEl) setText(emptyEl, idle);
+      else setTimeout(function () { if (!items.length && !box.querySelector(".empty")) box.appendChild(el("div", "empty", idle)); }, 280);
+    }
+    setText($("nowCount"), items.length ? plural(items.length, "thing", "things") + " going on" : "");
+  }
+  function tickNow(now) {
+    items.forEach(function (it) { var cd = cards[it.key]; if (cd && !cd.leaving) paintCard(cd, it, now); });
+  }
+
+  // ---- pulse strip and colour key ----
+  function counts() {
+    var c = {};
+    items.forEach(function (it) { c[it.type] = (c[it.type] || 0) + 1; });
+    return c;
+  }
+  var barEls = {}, keyEms = {};
+  (function buildStatic() {
+    var bars = $("bars"), dots = $("keyDots"), list = $("keyList");
+    TYPES.forEach(function (t) {
+      var b = el("i"); b.style.setProperty("--c", cvar(t.k)); bars.appendChild(b); barEls[t.k] = b;
+      var row = el("div", "kitem"); row.style.setProperty("--c", cvar(t.k));
+      var txt = el("div"); txt.appendChild(el("b", "", t.name)); txt.appendChild(el("span", "", t.about));
+      var em = el("em"); keyEms[t.k] = em;
+      row.appendChild(tile(t.k)); row.appendChild(txt); row.appendChild(em); list.appendChild(row);
+    });
+    ["search", "download", "import", "failed"].forEach(function (k) { var d = el("i"); d.style.background = cvar(k); dots.appendChild(d); });
+    var key = $("key"), btn = $("keyBtn");
+    btn.addEventListener("click", function () { var o = key.classList.toggle("open"); btn.setAttribute("aria-expanded", String(o)); });
+    document.addEventListener("click", function (e) { if (!key.contains(e.target)) { key.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); } });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") { key.classList.remove("open"); btn.setAttribute("aria-expanded", "false"); } });
+  })();
+  function renderStrip() {
+    var c = counts(), chips = $("chips"), parts = [];
+    TYPES.forEach(function (t) {
+      barEls[t.k].style.flexGrow = String(c[t.k] || 0);
+      var r = recentCount[t.k] || 0, n = c[t.k] || 0;
+      setText(keyEms[t.k], n ? n + " now" : r ? r + " recent" : "");
+      if (n) { var s = el("span", "", n + " " + t.name.toLowerCase()); s.style.setProperty("--c", cvar(t.k)); parts.push(s); }
+    });
+    chips.replaceChildren.apply(chips, parts.length ? parts : [el("span", "", "All quiet")]);
+    if (!parts.length) chips.firstChild.style.setProperty("--c", "var(--c-background)");
   }
 
   // ---- timeline ----
@@ -256,93 +526,113 @@
     "download_finished", "download_failed", "download_vanished", "download_stalled",
     "import_done", "import_partly_done", "import_failed", "import_rejected", "file_replaced",
     "needs_decision", "stopped_looking", "title_added"];
-  var EVENT_WORDS = {
-    release_held: ["Held back", "◷", "warn"], release_chosen: ["Picked a release", "★", "search"],
-    release_chosen_by_hand: ["Picked by hand", "★", "search"], download_sent: ["Sent to download", "↓", "dl"],
-    download_finished: ["Downloaded", "↓", "ok"], download_failed: ["Download failed", "✕", "fail"],
-    download_vanished: ["Removed from the downloader", "✕", "fail"], download_stalled: ["Download stalled", "◷", "warn"],
-    import_done: ["Imported", "✓", "ok"], import_partly_done: ["Partly imported", "✓", "warn"],
-    import_failed: ["Import failed", "✕", "fail"], import_rejected: ["Import turned down", "✕", "fail"],
-    file_replaced: ["Upgraded", "✦", "ok"], needs_decision: ["Needs a decision", "!", "warn"],
-    stopped_looking: ["Stopped looking", "·", ""], title_added: ["Added", "+", "ok"]
+  var EVENT = {
+    release_held: ["waiting", "Held back"], release_chosen: ["pick", "Picked a release"],
+    release_chosen_by_hand: ["pick", "Picked by hand"], download_sent: ["pick", "Sent to download"],
+    download_finished: ["download", "Downloaded"], download_failed: ["failed", "Download failed"],
+    download_vanished: ["failed", "Removed from the downloader"], download_stalled: ["waiting", "Download stalled"],
+    import_done: ["import", "Imported"], import_partly_done: ["import", "Partly imported"],
+    import_failed: ["failed", "Import failed"], import_rejected: ["failed", "Import turned down"],
+    file_replaced: ["upgrade", "Upgraded"], needs_decision: ["decision", "Needs a decision"],
+    stopped_looking: ["background", "Stopped looking"], title_added: ["added", "Added"]
   };
-  var GROUPS = {
-    all: { label: "All", test: function () { return true; } },
-    search: { label: "Searches", test: function (x) { return x.group === "search"; } },
-    download: { label: "Downloads", test: function (x) { return x.group === "download"; } },
-    import: { label: "Imports", test: function (x) { return x.group === "import"; } },
-    problem: { label: "Problems", test: function (x) { return x.tone === "fail" || x.tone === "warn"; } }
-  };
-  var filter = "all";
-  try { filter = localStorage.getItem("al.filter") || "all"; } catch (e) {}
-  if (!GROUPS[filter]) filter = "all";
-  Object.keys(GROUPS).forEach(function (k) {
-    var b = el("button", "", GROUPS[k].label);
-    b.type = "button"; b.setAttribute("aria-pressed", String(k === filter));
-    b.addEventListener("click", function () {
-      filter = k;
-      try { localStorage.setItem("al.filter", k); } catch (e) {}
-      Array.prototype.forEach.call($("filters").children, function (c) { c.setAttribute("aria-pressed", String(c === b)); });
-      renderRecent();
-    });
-    $("filters").appendChild(b);
-  });
-
   function searchOutcome(s) {
     switch (s.outcome) {
-      case "chosen": return { text: "Found " + plural(s.found, "release", "releases") + " · picked " + (s.picked || "one"), tone: "ok" };
-      case "held": return { text: "Found a release, holding it for now" + (s.picked ? ": " + s.picked : ""), tone: "warn" };
-      case "shown": return { text: "Listed " + plural(s.found, "release", "releases") + " to choose from", tone: "" };
-      case "episodes": return { text: "No season pack; searching episode by episode", tone: "" };
-      case "album": return { text: "Moved on to an album search", tone: "" };
-      case "none": return { text: s.found ? "Found " + plural(s.found, "release", "releases") + ", none good enough" : "Found nothing", tone: "warn" };
-      case "failed": return { text: "Search failed" + (s.error ? ": " + s.error : ""), tone: "fail" };
+      case "chosen": return ["search", "Found " + plural(s.found, "release", "releases") + " · picked " + (s.picked || "one")];
+      case "held": return ["waiting", "Found a release, holding it for now" + (s.picked ? ": " + s.picked : "")];
+      case "shown": return ["search", "Listed " + plural(s.found, "release", "releases") + " to choose from"];
+      case "episodes": return ["search", "No season pack; searching episode by episode"];
+      case "album": return ["search", "Moved on to an album search"];
+      case "none": return ["search", s.found ? "Found " + plural(s.found, "release", "releases") + ", none good enough" : "Found nothing"];
+      case "failed": return ["failed", "Search failed" + (s.error ? ": " + s.error : "")];
     }
-    return { text: s.state === "cancelled" ? "Cancelled" : "Done", tone: "" };
+    return ["search", s.state === "cancelled" ? "Cancelled" : "Done"];
   }
-
-  var lastRecent = [];
+  var recent = [], recentCount = {}, seenRecent = null;
   function buildRecent(searches, events) {
     var out = [];
     (searches && searches.recent || []).forEach(function (s) {
-      if (s.kind === "feed_check" && !CFG.show_background) return;
-      if (s.kind === "search_missing" && !s.by_hand && !CFG.show_background) return;
+      if (hidden(s)) return;
       var l = searchLine(s), o = searchOutcome(s);
-      out.push({ at: s.ended_at || s.started_at, group: "search", tone: o.tone, icon: "⌕", ic: o.tone || "search",
-        what: l.what, ep: l.ep, verb: (s.kind === "search_missing" ? "Searched for missing" : "Searched") + (s.by_hand ? " (by hand)" : ""), sub: o.text });
+      out.push({ key: "s" + s.job_id, at: ms(s.ended_at || s.started_at), type: o[0], what: l.what, ep: l.ep,
+        tag: s.kind === "search_missing" ? "Searched missing" : s.by_hand ? "Searched by hand" : "Searched", sub: o[1] });
     });
     (events && events.events || []).forEach(function (e) {
-      var w = EVENT_WORDS[e.Kind]; if (!w) return;
-      var group = /^(release_|stopped)/.test(e.Kind) ? "search" : /^download_/.test(e.Kind) ? "download" : /^(import_|file_replaced|needs_)/.test(e.Kind) ? "import" : "other";
-      var tone = w[2] === "fail" || w[2] === "warn" ? w[2] : w[2] === "ok" ? "ok" : "";
-      var ep = [epLabel(e.episode), e.version].filter(Boolean).join(" · ");
-      out.push({ at: e.At, group: group, tone: tone, icon: w[1], ic: w[2], what: e.title_name || w[0], ep: ep,
-        verb: w[0], sub: e.Summary && e.Summary !== e.title_name ? e.Summary : "" });
+      var w = EVENT[e.Kind]; if (!w) return;
+      out.push({ key: "e" + e.ID, at: ms(e.At), type: w[0], what: e.title_name || w[1],
+        ep: [epLabel(e.episode), e.version].filter(Boolean).join(" · "), tag: w[1],
+        sub: e.Summary && e.Summary !== e.title_name ? e.Summary : "" });
     });
-    out.sort(function (a, b) { return Date.parse(b.at || 0) - Date.parse(a.at || 0); });
+    out.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
     return out.slice(0, CFG.recent_count || 40);
   }
-  function renderRecent() {
-    var box = $("recent"), test = GROUPS[filter].test;
-    var rows = lastRecent.filter(test).map(function (x) {
-      var sub = x.verb + (x.sub ? " · " + x.sub : "");
-      return row(x.icon, x.ic, x.what, x.ep, sub, x.tone === "fail" ? "fail" : "", [clock(x.at), ago(x.at)]);
+  var filter = "all";
+  try { filter = localStorage.getItem("al.filter2") || "all"; } catch (e) {}
+  function renderFilters() {
+    var box = $("filters"), present = {};
+    recent.forEach(function (x) { present[x.type] = true; });
+    if (filter !== "all" && !present[filter]) present[filter] = true;
+    var keys = ["all"].concat(TYPES.map(function (t) { return t.k; }).filter(function (k) { return present[k]; }));
+    var sig = keys.join(",") + "|" + filter;
+    if (box.dataset.sig === sig) return;
+    box.dataset.sig = sig;
+    box.replaceChildren.apply(box, keys.map(function (k) {
+      var b = el("button"); b.type = "button"; b.setAttribute("aria-pressed", String(k === filter));
+      if (k !== "all") { var dot = el("i"); b.style.setProperty("--c", cvar(k)); b.appendChild(dot); }
+      b.appendChild(document.createTextNode(k === "all" ? "All" : TYPE[k].name));
+      b.addEventListener("click", function () {
+        filter = k; try { localStorage.setItem("al.filter2", k); } catch (e) {}
+        renderFilters(); renderRecent(Date.now(), false);
+      });
+      return b;
+    }));
+  }
+  var evEls = {};
+  function renderRecent(now, animate) {
+    var box = $("recent"), shown = recent.filter(function (x) { return filter === "all" || x.type === filter; });
+    var nodes = shown.map(function (x) {
+      var r = evEls[x.key];
+      if (!r) {
+        var n = el("div", "ev"), body = el("div", "body"), what = el("div", "what"), sub = el("div", "sub"), side = el("div", "side"), t1 = el("span", "big"), t2 = el("span");
+        side.appendChild(t1); side.appendChild(t2); body.appendChild(what); body.appendChild(sub); n.appendChild(body); n.appendChild(side);
+        r = evEls[x.key] = { el: n, what: what, sub: sub, t1: t1, t2: t2 };
+        if (animate && seenRecent && !seenRecent[x.key]) n.classList.add("fresh");
+      }
+      r.el.style.setProperty("--c", cvar(x.type));
+      r.what.replaceChildren(el("span", "tag", x.tag), document.createTextNode(x.what));
+      if (x.ep) r.what.appendChild(el("span", "ep", x.ep));
+      setText(r.sub, x.sub); r.sub.hidden = !x.sub;
+      setText(r.t1, clock(x.at)); setText(r.t2, ago(x.at, now));
+      r.at = x.at;
+      return r.el;
     });
-    box.replaceChildren.apply(box, rows.length ? rows : [el("div", "empty", filter === "all" ? "Nothing has happened yet." : "Nothing here yet.")]);
+    if (!nodes.length) nodes = [el("div", "empty", filter === "all" ? "Nothing has happened yet." : "Nothing of this kind yet.")];
+    box.replaceChildren.apply(box, nodes);
+    var live = {}; recent.forEach(function (x) { live[x.key] = true; });
+    Object.keys(evEls).forEach(function (k) { if (!live[k]) delete evEls[k]; });
+    seenRecent = live;
+  }
+  function tickRecent(now) {
+    Object.keys(evEls).forEach(function (k) { var r = evEls[k]; setText(r.t2, ago(r.at, now)); });
   }
 
-  // ---- the loop ----
-  var timer = null, busy = false, denied = {};
-  function note(msg) { var b = $("banner"); b.textContent = msg || ""; b.className = "banner" + (msg ? " show" : ""); }
+  // ---- the loop: check, then estimate until the next check ----
+  var busy = false, timer = null, nextAt = 0, lastOk = 0, denied = {}, firstDone = false;
+  function note(msg) { var b = $("banner"); setText(b, msg || ""); b.className = "banner" + (msg ? " show" : ""); }
   function body(r, name) {
     if (r.status === 200) { delete denied[name]; return r.body; }
     if (r.status === 403) denied[name] = true;
     return null;
   }
-  function tick() {
+  function schedule(delay) {
+    clearTimeout(timer);
+    nextAt = Date.now() + delay;
+    timer = setTimeout(check, delay);
+  }
+  function check() {
     timer = null;
     if (document.hidden) return;
-    if (busy) { timer = setTimeout(tick, REFRESH); return; }
+    if (busy) { schedule(1000); return; }
     busy = true;
     var n = Math.max(10, CFG.recent_count || 40);
     Promise.all([
@@ -351,24 +641,44 @@
       CFG.show_downloads ? call("/api/v1/downloads/view?limit=50") : Promise.resolve({ status: 200, body: null }),
       call("/api/v1/events?limit=" + n + "&kind=" + EVENT_KINDS.join(","))
     ]).then(function (rs) {
+      var at = Date.now();
       var s = body(rs[0], "searches"), j = body(rs[1], "work"), d = body(rs[2], "downloads"), e = body(rs[3], "history");
-      var allDown = rs.every(function (r) { return r.status === 0; });
-      $("dot").className = "dot" + (allDown ? "" : " on");
-      $("status").textContent = allDown ? "HolyArrs is not answering" : "Live · " + clock(new Date().toISOString());
+      var down = rs.every(function (r) { return r.status === 0; });
+      if (!down) lastOk = at;
+      $("sync").classList.toggle("off", down);
       var miss = Object.keys(denied);
-      note(miss.length ? "HolyArrs refused " + miss.join(", ") + ". Approve this plugin's permissions on the Plugins page." : "");
-      renderNow(s, j, d);
-      lastRecent = buildRecent(s, e);
-      renderRecent();
+      note(down ? "HolyArrs is not answering. Showing estimates; trying again…" :
+        miss.length ? "HolyArrs refused " + miss.join(", ") + ". Approve this plugin's permissions on the Plugins page." : "");
+      if (!down) {
+        items = nowItems(s, j, d, at);
+        Object.keys(samples).forEach(function (k) { if (samples[k].seen !== at) delete samples[k]; });
+        recent = buildRecent(s, e);
+        recentCount = {}; recent.forEach(function (x) { recentCount[x.type] = (recentCount[x.type] || 0) + 1; });
+        renderNow(at); renderFilters(); renderRecent(at, firstDone); renderStrip();
+        firstDone = true;
+      }
     }).finally(function () {
       busy = false;
-      if (!document.hidden && !timer) timer = setTimeout(tick, REFRESH);
+      if (!document.hidden) schedule(items.length ? REFRESH : IDLE_REFRESH);
     });
   }
+
+  // Every second: move estimates on, count clocks, and show time to the next check.
+  setInterval(function () {
+    if (document.hidden) return;
+    var now = Date.now();
+    tickNow(now); tickRecent(now);
+    var arc = $("arc"), total = items.length ? REFRESH : IDLE_REFRESH;
+    var leftMs = Math.max(0, nextAt - now);
+    arc.style.strokeDashoffset = String(44 * (1 - leftMs / total));
+    if (!lastOk) setText($("syncText"), "Connecting…");
+    else setText($("syncText"), now - lastOk > 30000 ? "Last seen " + ago(lastOk, now) : "Live · next check in " + Math.ceil(leftMs / 1000) + "s");
+  }, 1000);
+
   document.addEventListener("visibilitychange", function () {
-    if (!document.hidden && !timer && !busy) tick();
+    if (!document.hidden && !timer && !busy) check();
   });
-  tick();
+  check();
 })();
 </script>
 </body>

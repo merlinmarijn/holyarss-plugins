@@ -16,7 +16,7 @@ import (
 
 func TestLoadConfigDefaultsAndClamps(t *testing.T) {
 	c := loadConfig(func(string) string { return "" })
-	if c != (config{RefreshSec: 3, ShowDownloads: true, RecentCount: 40}) {
+	if c != (config{RefreshSec: 5, ShowDownloads: true, RecentCount: 40}) {
 		t.Fatalf("defaults: %+v", c)
 	}
 	env := map[string]string{

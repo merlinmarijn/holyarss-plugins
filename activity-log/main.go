@@ -58,7 +58,7 @@ type config struct {
 }
 
 func loadConfig(getenv func(string) string) config {
-	c := config{RefreshSec: 3, ShowBackground: false, ShowDownloads: true, RecentCount: 40}
+	c := config{RefreshSec: 5, ShowBackground: false, ShowDownloads: true, RecentCount: 40}
 	if n, err := strconv.Atoi(strings.TrimSpace(getenv(envSetting + "REFRESH"))); err == nil {
 		c.RefreshSec = min(max(n, 2), 60)
 	}
