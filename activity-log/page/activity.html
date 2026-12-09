@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Live Activity</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --panel: #ffffff; --line: #e3e6ec; --text: #161a22; --muted: #667085;
+    --accent: #3b6cf6; --ok: #138a52; --warn: #b7791f; --fail: #d1373f; --track: #e9edf3;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0e1116; --panel: #161a21; --line: #262c36; --text: #e8ebf1; --muted: #8b93a3;
+      --accent: #6b93ff; --ok: #3ccb84; --warn: #e5b04a; --fail: #ff6b72; --track: #232935;
+      color-scheme: dark;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 920px; margin: 0 auto; padding: 20px 16px 48px; }
+  header { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  h1 { font-size: 20px; margin: 0; font-weight: 650; }
+  .live { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); margin-left: auto; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--ok); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
+  @media (prefers-reduced-motion: reduce) { .dot.on, .bar.busy i { animation: none; } }
+  h2 { font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+    margin: 26px 0 8px; font-weight: 600; display: flex; gap: 8px; align-items: baseline; }
+  h2 .n { font-weight: 500; letter-spacing: 0; text-transform: none; }
+  .list { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .row { display: grid; grid-template-columns: 28px 1fr auto; gap: 10px; padding: 11px 14px; align-items: start; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .ic { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center;
+    background: var(--track); color: var(--muted); font-size: 14px; }
+  .ic.search { color: var(--accent); } .ic.ok { color: var(--ok); } .ic.warn { color: var(--warn); }
+  .ic.fail { color: var(--fail); } .ic.dl { color: var(--accent); }
+  .main { min-width: 0; }
+  .what { font-weight: 600; overflow-wrap: anywhere; }
+  .what .ep { font-weight: 500; color: var(--muted); }
+  .sub { color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+  .sub.fail { color: var(--fail); } .sub.warn { color: var(--warn); }
+  .side { text-align: right; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 6px;
+    background: var(--track); color: var(--muted); margin-left: 6px; font-weight: 500; vertical-align: 1px; }
+  .bar { height: 4px; border-radius: 2px; background: var(--track); margin-top: 7px; overflow: hidden; position: relative; }
+  .bar i { position: absolute; inset: 0 auto 0 0; background: var(--accent); border-radius: 2px; transition: width .6s; }
+  .bar.busy i { width: 30% !important; animation: slide 1.4s ease-in-out infinite; }
+  .bar.warn i { background: var(--warn); }
+  @keyframes slide { from { left: -30% } to { left: 100% } }
+  .empty { padding: 16px 14px; color: var(--muted); }
+  .banner { display: none; margin-bottom: 14px; padding: 10px 14px; border-radius: 10px;
+    background: color-mix(in srgb, var(--warn) 14%, transparent); color: var(--text); font-size: 13px; }
+  .banner.show { display: block; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 8px; }
+  .filters button { font: inherit; font-size: 12px; padding: 4px 10px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--panel); color: var(--muted); }
+  .filters button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+  @media (max-width: 560px) {
+    .row { grid-template-columns: 28px 1fr; }
+    .side { grid-column: 2; text-align: left; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Live Activity</h1>
+    <span class="live"><span class="dot" id="dot"></span><span id="status">Connecting…</span></span>
+  </header>
+  <div class="banner" id="banner"></div>
+
+  <h2>Now <span class="n" id="nowCount"></span></h2>
+  <div class="list" id="now"><div class="empty">Loading…</div></div>
+
+  <h2>Recent</h2>
+  <div class="filters" id="filters"></div>
+  <div class="list" id="recent"><div class="empty">Loading…</div></div>
+</main>
+<script>
+(function () {
+  "use strict";
+  var CFG = /*SETTINGS*/null || { refresh_sec: 3, show_background: false, show_downloads: true, recent_count: 40 };
+  var REFRESH = Math.max(2, CFG.refresh_sec || 3) * 1000;
+
+  // ---- talking to HolyArrs: postMessage to the app, which runs the call as this plugin ----
+  var seq = 0, waiting = {};
+  window.addEventListener("message", function (e) {
+    if (e.source !== window.parent) return;
+    var d = e.data;
+    if (!d || typeof d !== "object" || !(d.id in waiting) || d.player) return;
+    var w = waiting[d.id]; delete waiting[d.id]; clearTimeout(w.t);
+    w.ok({ status: d.status, body: d.body });
+  });
+  function call(path) {
+    return new Promise(function (ok) {
+      var id = "a" + (++seq);
+      waiting[id] = { ok: ok, t: setTimeout(function () { delete waiting[id]; ok({ status: 0, body: null }); }, 15000) };
+      window.parent.postMessage({ id: id, method: "GET", path: path }, "*");
+    });
+  }
+
+  // ---- small helpers ----
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text != null) n.textContent = text;
+    return n;
+  }
+  function plural(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  function ago(iso) {
+    if (!iso) return "";
+    var s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+    if (s < 45) return "just now";
+    if (s < 3600) return Math.round(s / 60) + " min ago";
+    if (s < 86400) return Math.round(s / 3600) + " h ago";
+    return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  }
+  function clock(iso) { return iso ? new Date(iso).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }) : ""; }
+  function since(iso) {
+    if (!iso) return "";
+    var s = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 1000));
+    return s < 60 ? s + "s" : Math.floor(s / 60) + "m " + (s % 60) + "s";
+  }
+  function dur(sec) {
+    if (sec == null || sec < 0) return "";
+    if (sec < 60) return "under a minute";
+    if (sec < 3600) return Math.round(sec / 60) + " min";
+    var h = Math.floor(sec / 3600), m = Math.round((sec % 3600) / 60);
+    return h + " h" + (m ? " " + m + " min" : "");
+  }
+  function speed(b) {
+    if (!b) return "";
+    if (b >= 1048576) return (b / 1048576).toFixed(1) + " MB/s";
+    return Math.round(b / 1024) + " KB/s";
+  }
+  function pct(p) { return Math.round(Math.min(1, Math.max(0, p || 0)) * 100) + "%"; }
+  // "S01" alone is a whole season.
+  function epLabel(ep) {
+    if (!ep) return "";
+    var m = /^S(\d+)$/.exec(ep);
+    return m ? "Season " + Number(m[1]) : ep;
+  }
+
+  function row(icon, tone, what, ep, sub, subTone, side, bar) {
+    var r = el("div", "row");
+    r.appendChild(el("div", "ic " + (tone || ""), icon));
+    var m = el("div", "main");
+    var w = el("div", "what", what);
+    if (ep) { w.appendChild(document.createTextNode(" ")); w.appendChild(el("span", "ep", ep)); }
+    m.appendChild(w);
+    if (sub) m.appendChild(el("div", "sub" + (subTone ? " " + subTone : ""), sub));
+    if (bar) {
+      var b = el("div", "bar" + (bar.busy ? " busy" : "") + (bar.warn ? " warn" : ""));
+      var i = el("i"); i.style.width = pct(bar.p); b.appendChild(i); m.appendChild(b);
+    }
+    r.appendChild(m);
+    var s = el("div", "side");
+    (side || []).forEach(function (x, k) { if (k) s.appendChild(el("br")); s.appendChild(document.createTextNode(x)); });
+    r.appendChild(s);
+    return r;
+  }
+
+  // ---- what counts as user-facing work ----
+  var SEARCH_KINDS = { search_slot: 1, search_season: 1, search_album: 1, search_missing: 1, feed_check: 1 };
+  // Work people start or care about, in plain words. Anything else is background upkeep.
+  var JOB_WORDS = {
+    grab: "Sending a release to the downloader",
+    import_download: "Importing a download",
+    rename_files: "Renaming files",
+    move_title: "Moving a title to another folder",
+    scan_title: "Looking at a title's files",
+    rescan_title: "Looking at a title's files",
+    refresh_title: "Refreshing a title's details",
+    subtitle_search: "Searching for subtitles",
+    subtitle_translate: "Translating subtitles",
+    subtitle_make: "Making subtitles",
+    adopt_library: "Adding folders found on disk",
+    scan_library_folder: "Scanning a Library folder",
+    release_check: "Checking a release"
+  };
+
+  function searchLine(s) {
+    var what = s.title_name || (s.kind === "search_missing" ? "Missing titles" : s.kind === "feed_check" ? "Source feeds" : "a title");
+    var ep = s.album || epLabel(s.episode);
+    if (s.kind === "search_season" && s.episode && !/^S\d+$/.test(s.episode)) ep = "Season " + s.episode;
+    if (s.version) ep = (ep ? ep + " · " : "") + s.version;
+    return { what: what, ep: ep };
+  }
+  function searchVerb(s) {
+    if (s.kind === "search_missing") return "Search for everything missing";
+    if (s.kind === "feed_check") return "Reading the newest releases from your sources";
+    if (s.kind === "search_season") return s.episode ? "Searching for the whole season" : "Searching for the season";
+    if (s.kind === "search_album") return "Searching for the album";
+    return s.episode ? "Searching for the episode" : "Searching";
+  }
+
+  function renderNow(searches, jobs, downloads) {
+    var box = $("now"), rows = [];
+    (searches && searches.running || []).forEach(function (s) {
+      if (s.kind === "feed_check" && !CFG.show_background) return;
+      if (s.kind === "search_missing" && !s.by_hand && !CFG.show_background) return;
+      var l = searchLine(s), queued = s.state === "queued";
+      var sub = queued ? "Waiting its turn" : searchVerb(s);
+      if (!queued && s.note) sub += " · " + s.note;
+      if (s.only_show) sub += " · just listing releases";
+      var side = [queued ? "queued" : since(s.started_at)];
+      if (s.by_hand) side.push("by hand");
+      rows.push(row("⌕", "search", l.what, l.ep, sub, "", side,
+        queued ? null : { p: s.progress, busy: !s.progress }));
+    });
+    (jobs && jobs.jobs || []).forEach(function (j) {
+      if (SEARCH_KINDS[j.kind]) return;
+      var words = JOB_WORDS[j.kind];
+      if (!words) { if (!CFG.show_background) return; words = j.label || j.kind.replace(/_/g, " "); }
+      // Imports also show on their download below, with the title's name.
+      if (j.kind === "import_download" && CFG.show_downloads) return;
+      var queued = j.state === "queued";
+      var sub = queued ? "Waiting its turn" : (j.note || "Working");
+      rows.push(row(words === JOB_WORDS[j.kind] ? "⚙" : "·", "", words, "", sub, "",
+        [queued ? "queued" : since(j.started_at)], queued ? null : { p: j.progress, busy: !j.progress }));
+    });
+    if (CFG.show_downloads) {
+      (downloads && downloads.downloads || []).forEach(function (d) {
+        if (d.client_item || d.outside) return;
+        var importing = d.phase === "importing" || d.phase === "waiting_to_import" || d.phase === "needs_a_decision";
+        if (!d.active && !importing) return;
+        var what = d.title || d.name || "A download";
+        var ep = d.album || d.covers || (d.year ? String(d.year) : "");
+        var sub, tone = "", bar = null, icon = "↓", ic = "dl", side = [];
+        if (d.phase === "importing") { sub = "Importing into the library"; bar = { p: 0, busy: true }; icon = "⇣"; }
+        else if (d.phase === "waiting_to_import") { sub = "Downloaded · waiting to import"; }
+        else if (d.phase === "needs_a_decision") { sub = "Needs your decision before it is imported"; tone = "warn"; ic = "warn"; icon = "!"; }
+        else if (d.state === "stalled") { sub = d.text || "Stalled"; tone = "warn"; ic = "warn"; bar = { p: d.progress, warn: true }; }
+        else if (d.state === "paused") { sub = d.text || "Paused in the downloader"; bar = { p: d.progress, warn: true }; }
+        else if (d.state === "downloading") {
+          sub = "Downloading " + pct(d.progress);
+          if (d.eta != null && d.eta > 0) sub += " · " + dur(d.eta) + " left";
+          bar = { p: d.progress };
+          var sp = speed(d.speed); if (sp) side.push(sp);
+        } else { sub = d.label || d.text || "Waiting for the downloader"; bar = { p: 0, busy: true }; }
+        if (d.downloader) side.push(d.downloader);
+        rows.push(row(icon, ic, what, ep, sub, tone, side, bar));
+      });
+    }
+    box.replaceChildren.apply(box, rows.length ? rows : [el("div", "empty", "Nothing running right now.")]);
+    $("nowCount").textContent = rows.length ? plural(rows.length, "item", "items") : "";
+  }
+
+  // ---- timeline ----
+  var EVENT_KINDS = ["release_held", "release_chosen", "release_chosen_by_hand", "download_sent",
+    "download_finished", "download_failed", "download_vanished", "download_stalled",
+    "import_done", "import_partly_done", "import_failed", "import_rejected", "file_replaced",
+    "needs_decision", "stopped_looking", "title_added"];
+  var EVENT_WORDS = {
+    release_held: ["Held back", "◷", "warn"], release_chosen: ["Picked a release", "★", "search"],
+    release_chosen_by_hand: ["Picked by hand", "★", "search"], download_sent: ["Sent to download", "↓", "dl"],
+    download_finished: ["Downloaded", "↓", "ok"], download_failed: ["Download failed", "✕", "fail"],
+    download_vanished: ["Removed from the downloader", "✕", "fail"], download_stalled: ["Download stalled", "◷", "warn"],
+    import_done: ["Imported", "✓", "ok"], import_partly_done: ["Partly imported", "✓", "warn"],
+    import_failed: ["Import failed", "✕", "fail"], import_rejected: ["Import turned down", "✕", "fail"],
+    file_replaced: ["Upgraded", "✦", "ok"], needs_decision: ["Needs a decision", "!", "warn"],
+    stopped_looking: ["Stopped looking", "·", ""], title_added: ["Added", "+", "ok"]
+  };
+  var GROUPS = {
+    all: { label: "All", test: function () { return true; } },
+    search: { label: "Searches", test: function (x) { return x.group === "search"; } },
+    download: { label: "Downloads", test: function (x) { return x.group === "download"; } },
+    import: { label: "Imports", test: function (x) { return x.group === "import"; } },
+    problem: { label: "Problems", test: function (x) { return x.tone === "fail" || x.tone === "warn"; } }
+  };
+  var filter = "all";
+  try { filter = localStorage.getItem("al.filter") || "all"; } catch (e) {}
+  if (!GROUPS[filter]) filter = "all";
+  Object.keys(GROUPS).forEach(function (k) {
+    var b = el("button", "", GROUPS[k].label);
+    b.type = "button"; b.setAttribute("aria-pressed", String(k === filter));
+    b.addEventListener("click", function () {
+      filter = k;
+      try { localStorage.setItem("al.filter", k); } catch (e) {}
+      Array.prototype.forEach.call($("filters").children, function (c) { c.setAttribute("aria-pressed", String(c === b)); });
+      renderRecent();
+    });
+    $("filters").appendChild(b);
+  });
+
+  function searchOutcome(s) {
+    switch (s.outcome) {
+      case "chosen": return { text: "Found " + plural(s.found, "release", "releases") + " · picked " + (s.picked || "one"), tone: "ok" };
+      case "held": return { text: "Found a release, holding it for now" + (s.picked ? ": " + s.picked : ""), tone: "warn" };
+      case "shown": return { text: "Listed " + plural(s.found, "release", "releases") + " to choose from", tone: "" };
+      case "episodes": return { text: "No season pack; searching episode by episode", tone: "" };
+      case "album": return { text: "Moved on to an album search", tone: "" };
+      case "none": return { text: s.found ? "Found " + plural(s.found, "release", "releases") + ", none good enough" : "Found nothing", tone: "warn" };
+      case "failed": return { text: "Search failed" + (s.error ? ": " + s.error : ""), tone: "fail" };
+    }
+    return { text: s.state === "cancelled" ? "Cancelled" : "Done", tone: "" };
+  }
+
+  var lastRecent = [];
+  function buildRecent(searches, events) {
+    var out = [];
+    (searches && searches.recent || []).forEach(function (s) {
+      if (s.kind === "feed_check" && !CFG.show_background) return;
+      if (s.kind === "search_missing" && !s.by_hand && !CFG.show_background) return;
+      var l = searchLine(s), o = searchOutcome(s);
+      out.push({ at: s.ended_at || s.started_at, group: "search", tone: o.tone, icon: "⌕", ic: o.tone || "search",
+        what: l.what, ep: l.ep, verb: (s.kind === "search_missing" ? "Searched for missing" : "Searched") + (s.by_hand ? " (by hand)" : ""), sub: o.text });
+    });
+    (events && events.events || []).forEach(function (e) {
+      var w = EVENT_WORDS[e.Kind]; if (!w) return;
+      var group = /^(release_|stopped)/.test(e.Kind) ? "search" : /^download_/.test(e.Kind) ? "download" : /^(import_|file_replaced|needs_)/.test(e.Kind) ? "import" : "other";
+      var tone = w[2] === "fail" || w[2] === "warn" ? w[2] : w[2] === "ok" ? "ok" : "";
+      var ep = [epLabel(e.episode), e.version].filter(Boolean).join(" · ");
+      out.push({ at: e.At, group: group, tone: tone, icon: w[1], ic: w[2], what: e.title_name || w[0], ep: ep,
+        verb: w[0], sub: e.Summary && e.Summary !== e.title_name ? e.Summary : "" });
+    });
+    out.sort(function (a, b) { return Date.parse(b.at || 0) - Date.parse(a.at || 0); });
+    return out.slice(0, CFG.recent_count || 40);
+  }
+  function renderRecent() {
+    var box = $("recent"), test = GROUPS[filter].test;
+    var rows = lastRecent.filter(test).map(function (x) {
+      var sub = x.verb + (x.sub ? " · " + x.sub : "");
+      return row(x.icon, x.ic, x.what, x.ep, sub, x.tone === "fail" ? "fail" : "", [clock(x.at), ago(x.at)]);
+    });
+    box.replaceChildren.apply(box, rows.length ? rows : [el("div", "empty", filter === "all" ? "Nothing has happened yet." : "Nothing here yet.")]);
+  }
+
+  // ---- the loop ----
+  var timer = null, busy = false, denied = {};
+  function note(msg) { var b = $("banner"); b.textContent = msg || ""; b.className = "banner" + (msg ? " show" : ""); }
+  function body(r, name) {
+    if (r.status === 200) { delete denied[name]; return r.body; }
+    if (r.status === 403) denied[name] = true;
+    return null;
+  }
+  function tick() {
+    timer = null;
+    if (document.hidden) return;
+    if (busy) { timer = setTimeout(tick, REFRESH); return; }
+    busy = true;
+    var n = Math.max(10, CFG.recent_count || 40);
+    Promise.all([
+      call("/api/v1/searches?limit=" + n),
+      call("/api/v1/jobs/active"),
+      CFG.show_downloads ? call("/api/v1/downloads/view?limit=50") : Promise.resolve({ status: 200, body: null }),
+      call("/api/v1/events?limit=" + n + "&kind=" + EVENT_KINDS.join(","))
+    ]).then(function (rs) {
+      var s = body(rs[0], "searches"), j = body(rs[1], "work"), d = body(rs[2], "downloads"), e = body(rs[3], "history");
+      var allDown = rs.every(function (r) { return r.status === 0; });
+      $("dot").className = "dot" + (allDown ? "" : " on");
+      $("status").textContent = allDown ? "HolyArrs is not answering" : "Live · " + clock(new Date().toISOString());
+      var miss = Object.keys(denied);
+      note(miss.length ? "HolyArrs refused " + miss.join(", ") + ". Approve this plugin's permissions on the Plugins page." : "");
+      renderNow(s, j, d);
+      lastRecent = buildRecent(s, e);
+      renderRecent();
+    }).finally(function () {
+      busy = false;
+      if (!document.hidden && !timer) timer = setTimeout(tick, REFRESH);
+    });
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && !timer && !busy) tick();
+  });
+  tick();
+})();
+</script>
+</body>
+</html>
