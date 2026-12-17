@@ -1,7 +1,7 @@
 {
   "id": "why-not-downloaded",
   "name": "Why not downloaded?",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "merlinmarijn",
   "description": "See on each title page why HolyArrs found releases but picked none, grouped by the rule that stopped them.",
   "long_description": "When a search finds 200 releases and grabs nothing, this plugin tells you why in plain words. The title page says what the newest search found and what stopped the releases: 112 were in the wrong language, 41 were too big or too small, and so on, with where to change each rule. The Why not downloaded? page is a live timeline of every search, in the style of Live Activity: open one to see what happened to its releases, the closest miss and what you can do. Nothing is changed; the plugin only reads.",
@@ -57,5 +57,5 @@
       "help": "Everyone who can open a title sees its section. Off keeps release and Source names to the breakdown page, which needs the right to manage the Library."
     }
   ],
-  "whats_new": "First version."
+  "whats_new": "The page is now a live timeline of every search, like Live Activity. Open a search to read in plain words what happened to its releases, the closest miss and what you can change. The title section explains the newest search in a few sentences."
 }
