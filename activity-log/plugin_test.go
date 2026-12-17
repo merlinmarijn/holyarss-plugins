@@ -34,7 +34,7 @@ func TestLoadConfigDefaultsAndClamps(t *testing.T) {
 
 func TestServeFile(t *testing.T) {
 	cfg := config{RefreshSec: 7, ShowDownloads: true, RecentCount: 40}
-	ans := serveFile(job{ID: "1", Op: "file", Payload: json.RawMessage(`{"path":"activity.html"}`)}, cfg)
+	ans := serveFile(job{ID: "1", Op: "file", Payload: json.RawMessage(`{"path":"activity.html"}`)}, cfg, map[string]snapshot{"42": {JobID: 42, Total: 3}})
 	if ans.Status != 200 || !strings.HasPrefix(ans.Type, "text/html") {
 		t.Fatalf("page: %d %q", ans.Status, ans.Type)
 	}
@@ -47,16 +47,19 @@ func TestServeFile(t *testing.T) {
 	if bytes.Contains(ans.Body, []byte("/*REASONS*/")) || !bytes.Contains(ans.Body, []byte("function toggleWhy")) {
 		t.Fatal("reasons missing from served page")
 	}
+	if bytes.Contains(ans.Body, snapsMark) || !bytes.Contains(ans.Body, []byte(`{"42":{"job_id":42`)) {
+		t.Fatal("saved search reasons missing from served page")
+	}
 	if bytes.Contains(ans.Body, labelsMark) || !bytes.Contains(ans.Body, []byte(`"hard.language":{"name":"Wrong language"`)) {
 		t.Fatal("reason words missing from served page")
 	}
 	for _, p := range []string{"other.html", "../activity.html", ""} {
 		raw, _ := json.Marshal(map[string]string{"path": p})
-		if a := serveFile(job{ID: "2", Op: "file", Payload: raw}, cfg); a.Status != 404 {
+		if a := serveFile(job{ID: "2", Op: "file", Payload: raw}, cfg, nil); a.Status != 404 {
 			t.Fatalf("%q: want 404, got %d", p, a.Status)
 		}
 	}
-	if a := serveFile(job{ID: "3", Op: "other"}, cfg); a.Status != 404 {
+	if a := serveFile(job{ID: "3", Op: "other"}, cfg, nil); a.Status != 404 {
 		t.Fatalf("unknown op: %d", a.Status)
 	}
 }

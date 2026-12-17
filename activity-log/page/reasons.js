@@ -2,6 +2,8 @@
 // Searches read the verdict HolyArrs stored for every release they found;
 // events show the reason HolyArrs wrote down with them. Nothing is changed.
 var REASONS = /*LABELS*/null || { labels: {}, step_labels: {} };
+var SNAPS = /*SNAPSHOTS*/null || {};
+var PAGE_OPENED = Date.now();
 var whyOpen = {}, releaseCache = {};
 
 function reasonLabel(code) {
@@ -145,6 +147,26 @@ async function releasesOf(titleId) {
   return all;
 }
 
+// A search's summary, from HolyArrs' live list or from the copy Live
+// Activity saved when the search finished: the same shape either way.
+function relOf(r) {
+  return { name: r.name, source: r.source_name, size: r.size, seeders: r.seeders, points: r.points,
+    fails: (r.reasons || []).filter(function (x) { return x.effect === "fail"; }).map(function (x) { return x.text; }) };
+}
+function liveSummary(rels, rulesChanged) {
+  var groups = {}, order = [], passed = 0, close = null;
+  rels.forEach(function (r) {
+    var v = verdictOf(r);
+    if (r.outcome === "chosen") passed++;
+    var g = groups[v.code];
+    if (!g) { g = groups[v.code] = { code: v.code, n: 0, example: v.why ? v.why.text : "", rels: [] }; order.push(g); }
+    g.n++; g.rels.push(relOf(r));
+    if (v.code.indexOf("outcome.") !== 0 && failCount(r) === 1 && (!close || (r.points || 0) > (close.points || 0))) close = r;
+  });
+  order.sort(function (a, b) { return b.n - a.n || (a.code < b.code ? -1 : 1); });
+  return { total: rels.length, passed: passed, rules_changed: rulesChanged, groups: order, closest: close && !passed ? relOf(close) : null, saved: false };
+}
+
 async function searchWhy(s) {
   var out = el("div");
   if (s.outcome === "failed") {
@@ -156,61 +178,57 @@ async function searchWhy(s) {
     out.appendChild(el("p", "why-todo", "Check your Sources in Settings > Sources. HolyArrs searches again on its own."));
     return out;
   }
-  var data = await releasesOf(s.title_id);
-  if (data.error) {
-    out.appendChild(el("p", "muted", data.error === 401 || data.error === 403
-      ? "You need the right to manage the Library to see the releases."
-      : "HolyArrs did not send the releases (" + data.error + "). Close and open this again in a moment."));
-    return out;
+  var sum = null, data = await releasesOf(s.title_id);
+  if (!data.error) {
+    var rels = data.releases.filter(function (r) { return r.job_id === s.job_id; });
+    if (rels.length) sum = liveSummary(rels, data.rules_changed);
   }
-  if (data.rules_changed) out.appendChild(el("p", "why-note", "Your pick rules changed after this search, so these are the old rules' reasons. Search again to see what the new rules say."));
-  var rels = data.releases.filter(function (r) { return r.job_id === s.job_id; });
-  if (!rels.length) {
-    if (!s.found) {
+  if (!sum && SNAPS[s.job_id]) { sum = SNAPS[s.job_id]; sum.saved = true; }
+  if (!sum) {
+    if (data.error === 401 || data.error === 403) {
+      out.appendChild(el("p", "muted", "You need the right to manage the Library to see the releases."));
+    } else if (data.error) {
+      out.appendChild(el("p", "muted", "HolyArrs did not send the releases (" + data.error + "). Close and open this again in a moment."));
+    } else if (!s.found) {
       out.appendChild(el("p", null, "No Source had a release for this."));
       out.appendChild(list(["It may not be out yet on the sites your Sources search.", "Check that your Sources answer in Settings > Sources.", "HolyArrs searches again on its own."], "why-list todo"));
+    } else if (Date.parse(s.ended_at || 0) > PAGE_OPENED - 60000) {
+      out.appendChild(el("p", "muted", "Live Activity saves the reasons when a search finishes. Open Live Activity again to load the reasons for this one."));
     } else {
-      out.appendChild(el("p", "muted", "These results are gone: HolyArrs keeps only the newest search for each episode or movie, for 14 days. A newer search for this title is higher up."));
+      out.appendChild(el("p", "muted", "This search ran before Live Activity started saving reasons, and HolyArrs now only lists a newer search for this title. Searches from now on keep their reasons."));
     }
     return out;
   }
 
-  var groups = {}, order = [], passed = 0;
-  rels.forEach(function (r) {
-    var v = verdictOf(r);
-    if (r.outcome === "chosen") passed++;
-    var g = groups[v.code];
-    if (!g) { g = groups[v.code] = { code: v.code, rels: [], example: v.why ? v.why.text : "" }; order.push(g); }
-    g.rels.push(r);
-  });
-  order.sort(function (a, b) { return b.rels.length - a.rels.length || (a.code < b.code ? -1 : 1); });
+  if (sum.rules_changed) out.appendChild(el("p", "why-note", "Your pick rules changed after this search, so these are the old rules' reasons. Search again to see what the new rules say."));
+  out.appendChild(head("What happened to the " + plural(sum.total, "release", "releases")));
+  sum.groups.forEach(function (g) { out.appendChild(reasonRow(g, sum.total)); });
 
-  out.appendChild(head("What happened to the " + plural(rels.length, "release", "releases")));
-  order.forEach(function (g) { out.appendChild(reasonRow(g, rels.length)); });
-
-  var close = rels.filter(function (r) { return verdictOf(r).code.indexOf("outcome.") !== 0 && failCount(r) === 1; })
-    .sort(function (a, b) { return (b.points || 0) - (a.points || 0); })[0];
-  if (close && !passed) {
-    var v = verdictOf(close);
+  if (sum.closest && !sum.passed) {
+    var c = sum.closest, code = null;
+    // Name the rule from the group the closest miss is in.
+    sum.groups.forEach(function (g) { if (!code && g.rels.some(function (r) { return r.name === c.name; })) code = g.code; });
     out.appendChild(head("Closest miss"));
     var box = el("div", "why-close");
-    box.appendChild(el("p", null, "Only one rule stopped this one: it " + says(1, reasonLabel(v.code).why).slice(2) + (v.why && v.why.text ? " (" + v.why.text + ")" : "") + "."));
-    box.appendChild(releaseLine(close));
+    var why = code ? says(1, reasonLabel(code).why).slice(2) : "broke one rule";
+    box.appendChild(el("p", null, "Only one rule stopped this one: it " + why + (c.fails && c.fails[0] ? " (" + c.fails[0] + ")" : "") + "."));
+    box.appendChild(releaseLine(c));
     out.appendChild(box);
   }
 
-  var top = order[0], l = top && reasonLabel(top.code);
-  if (top && !passed && top.code.indexOf("outcome.") !== 0) {
-    var share = top.rels.length / rels.length;
+  var top = sum.groups[0], l = top && reasonLabel(top.code);
+  if (top && !sum.passed && top.code.indexOf("outcome.") !== 0) {
+    var share = top.n / sum.total;
     var t = (share >= 0.9 ? "Almost all of them " : share >= 0.5 ? "Most of them " : "The largest group ") + says(2, l.why).slice(2) + ".";
     if (l.fix) t += " If you would accept such releases, change it in " + l.fix + ".";
     out.appendChild(el("p", "why-todo", t));
   }
+  if (sum.saved) out.appendChild(el("p", "why-saved", "Saved by Live Activity when the search finished; HolyArrs now lists a newer search for this title."));
   return out;
 }
 
 function reasonRow(g, total) {
-  var l = reasonLabel(g.code), n = g.rels.length;
+  var l = reasonLabel(g.code), n = g.n;
   var row = el("div", "why-reason"); row.style.setProperty("--rc", reasonColour(g.code));
   var b = el("button"); b.type = "button"; b.setAttribute("aria-expanded", "false");
   b.appendChild(el("b", null, says(n, l.why)));
@@ -226,13 +244,14 @@ function reasonRow(g, total) {
   var box = null;
   b.addEventListener("click", function () {
     if (box) { box.remove(); box = null; more.textContent = "Show " + (n === 1 ? "it" : "them"); b.setAttribute("aria-expanded", "false"); return; }
-    box = el("div", "why-rels"); var shown = 0;
+    box = el("div", "why-rels"); var shown = 0, have = g.rels.length;
     var btn = el("button", "why-showmore"); btn.type = "button";
     function add() {
       g.rels.slice(shown, shown + 20).forEach(function (r) { box.insertBefore(releaseLine(r), btn); });
-      shown += 20; btn.hidden = shown >= n; btn.textContent = "Show " + Math.min(20, n - shown) + " more";
+      shown += 20; btn.hidden = shown >= have; btn.textContent = "Show " + Math.min(20, have - shown) + " more";
     }
     btn.addEventListener("click", add); box.appendChild(btn); add();
+    if (have < n) box.appendChild(el("p", "why-saved", "Showing " + have + " of " + n + ": Live Activity saves a few examples of each reason."));
     row.appendChild(box); more.textContent = "Hide"; b.setAttribute("aria-expanded", "true");
   });
   return row;
@@ -242,9 +261,9 @@ function releaseLine(r) {
   var row = el("div", "why-rel");
   row.appendChild(el("div", "why-name", r.name));
   var m = el("div", "why-meta");
-  [r.source_name, bytes(r.size), r.seeders != null ? plural(r.seeders, "seeder", "seeders") : "", r.points ? r.points + " points" : ""]
+  [r.source, bytes(r.size), r.seeders != null ? plural(r.seeders, "seeder", "seeders") : "", r.points ? r.points + " points" : ""]
     .filter(Boolean).forEach(function (x) { m.appendChild(el("span", null, x)); });
-  (r.reasons || []).forEach(function (x) { if (x.effect === "fail") m.appendChild(el("span", "bad", "✕ " + x.text)); });
+  (r.fails || []).forEach(function (x) { m.appendChild(el("span", "bad", "✕ " + x)); });
   row.appendChild(m);
   return row;
 }

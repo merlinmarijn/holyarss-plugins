@@ -115,3 +115,20 @@ func (h *holyArrs) reply(ctx context.Context, path, id string, data any, msg str
 	}
 	return h.send(ctx, http.MethodPost, path, body)
 }
+
+// getJSON reads one HolyArrs route into out. Answers over 32 MB are refused.
+func (h *holyArrs) getJSON(ctx context.Context, path string, out any) error {
+	resp, cancel, err := h.do(ctx, http.MethodGet, path, nil, 20*time.Second)
+	if err != nil {
+		return err
+	}
+	defer cancel()
+	defer resp.Body.Close()
+	switch {
+	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
+		return fmt.Errorf("%w: %s", errRefused, path)
+	case resp.StatusCode >= 300:
+		return fmt.Errorf("HolyArrs answered %d for %s", resp.StatusCode, path)
+	}
+	return json.NewDecoder(io.LimitReader(resp.Body, 32<<20)).Decode(out)
+}

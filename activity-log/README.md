@@ -17,7 +17,7 @@ Under **Recent**, a line that has a reason shows **Why**. Select it to open the 
 - **A failed, stalled or removed download**: the reason, the release, the downloader and the folder.
 - **A failed or turned-down import**: each file and why it was not imported.
 
-HolyArrs keeps only each episode's or movie's newest search, for 14 days; an older search says its results are gone. If your pick rules changed after a search, it says so. Opening a line reads `GET /api/v1/titles/{id}/releases` (`library.read`) and changes nothing.
+HolyArrs lists only each episode's or movie's newest search. So Live Activity reads every search as it finishes and keeps a short summary of its reasons in its own data folder: the newest 300 searches, for up to 14 days, with up to 10 example releases per reason. Searches from before Live Activity 1.5.1 can't be recovered. If your pick rules changed after a search, it says so. Opening a line reads `GET /api/v1/titles/{id}/releases` (`library.read`) and changes nothing.
 
 ## Resolve a download
 
@@ -74,7 +74,7 @@ Opening the menu does not change anything. These actions use the signed-in user'
 
 - **Hosts:** none. The plugin never leaves your server.
 - **Folders:** optional read-only access to a completed downloads folder for manual matching.
-- **Data:** nothing is stored. The chosen filter is kept in your own browser.
+- **Data:** a summary of why recent searches grabbed what they did, in the plugin's own data folder (`search-reasons.json`). The chosen filter is kept in your own browser.
 
 On upgrade, approve the new scopes in HolyArrs before using the updated plugin.
 

@@ -43,7 +43,7 @@ type fileAnswer struct {
 }
 
 // serveFile answers one page file request. The page is a single file.
-func serveFile(j job, cfg config) fileAnswer {
+func serveFile(j job, cfg config, snaps map[string]snapshot) fileAnswer {
 	if j.Op != "file" {
 		return fileAnswer{Status: http.StatusNotFound}
 	}
@@ -56,10 +56,21 @@ func serveFile(j job, cfg config) fileAnswer {
 	if in.Path != "activity.html" {
 		return fileAnswer{Status: http.StatusNotFound}
 	}
-	return fileAnswer{Status: http.StatusOK, Type: "text/html; charset=utf-8", Body: pageHTML(cfg)}
+	return fileAnswer{Status: http.StatusOK, Type: "text/html; charset=utf-8", Body: pageHTML(cfg, snaps)}
 }
 
-func pageHTML(cfg config) []byte {
+// snapsMark is where the saved search summaries go.
+var snapsMark = []byte("/*SNAPSHOTS*/null")
+
+func pageHTML(cfg config, snaps map[string]snapshot) []byte {
 	s, _ := json.Marshal(cfg) // only numbers and booleans: safe inside <script>
-	return bytes.Replace(pageTemplate, settingsMark, s, 1)
+	b := bytes.Replace(pageTemplate, settingsMark, s, 1)
+	if snaps == nil {
+		snaps = map[string]snapshot{}
+	}
+	var sn bytes.Buffer
+	enc := json.NewEncoder(&sn)
+	enc.SetEscapeHTML(true) // release names may hold "<": keep them inside <script>
+	_ = enc.Encode(snaps)
+	return bytes.Replace(b, snapsMark, bytes.TrimSpace(sn.Bytes()), 1)
 }

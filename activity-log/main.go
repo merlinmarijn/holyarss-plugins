@@ -23,6 +23,7 @@ const (
 	envTarget  = "HOLYARRS_PLUGIN_TARGET"
 	envToken   = "HOLYARRS_PLUGIN_TOKEN"
 	envSetting = "HOLYARRS_PLUGIN_SETTING_"
+	envData    = "HOLYARRS_PLUGIN_DATA"
 )
 
 func main() {
@@ -42,7 +43,7 @@ func main() {
 		return
 	}
 
-	a := &app{ha: newHolyArrs(target, token), cfg: cfg, log: logger}
+	a := &app{ha: newHolyArrs(target, token), cfg: cfg, log: logger, snaps: newSnapStore(os.Getenv(envData))}
 	a.run(ctx)
 	logger.Print("stopped")
 }
@@ -73,16 +74,23 @@ func loadConfig(getenv func(string) string) config {
 }
 
 type app struct {
-	ha  *holyArrs
-	cfg config
-	log *log.Logger
+	ha    *holyArrs
+	cfg   config
+	log   *log.Logger
+	snaps *snapStore // why each finished search grabbed what it did
 }
 
 func (a *app) run(ctx context.Context) {
+	if a.snaps == nil {
+		a.snaps = newSnapStore("")
+	}
 	done := make(chan struct{})
 	go func() { defer close(done); a.pagesLoop(ctx) }()
+	watched := make(chan struct{})
+	go func() { defer close(watched); a.watchSearches(ctx) }()
 	a.declarePages(ctx)
 	<-done
+	<-watched
 }
 
 // declarePages tells HolyArrs about the page, retrying until it works or the
@@ -152,7 +160,7 @@ func (a *app) pagesLoop(ctx context.Context) {
 			}
 			continue
 		}
-		ans := serveFile(*j, a.cfg)
+		ans := serveFile(*j, a.cfg, a.snaps.all())
 		if err := a.ha.reply(ctx, pagesHook, j.ID, ans, ""); err != nil && ctx.Err() == nil {
 			a.log.Printf("could not answer a page request: %v", err)
 		}

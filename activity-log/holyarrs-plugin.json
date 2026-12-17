@@ -1,7 +1,7 @@
 {
   "id": "activity-log",
   "name": "Live Activity",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "author": "merlinmarijn",
   "description": "Watch searches, downloads and imports live. Open anything that went wrong to see why, and resolve downloads that need your decision.",
   "long_description": "Follow a search from the first source checked through to import. In Recent, select a search that grabbed nothing, a failed download or a failed import to open it and read why: for a search, what happened to every release it found (\"112 were in the wrong language\"), the closest miss and where to change the rule. Under Needs you, open the actions menu for a download to see why it stopped, compare files and choose a fix. Review the affected episode or pack before confirming. Manual matching can scan a downloads folder you choose. Background work stays hidden unless enabled.",
@@ -71,5 +71,5 @@
       "help": "How many lines the Recent timeline shows. 10 to 200."
     }
   ],
-  "whats_new": "Select a search that grabbed nothing, a failed or stalled download, or a failed import under Recent to see why. A search shows what happened to every release it found, the closest miss and which rule to change."
+  "whats_new": "Older searches keep their reasons: Live Activity now saves why each search grabbed what it did as soon as it finishes, so opening an older search under Recent no longer says its results are gone. Searches from before this version can't be recovered."
 }
