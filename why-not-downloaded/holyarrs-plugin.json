@@ -1,0 +1,56 @@
+{
+  "id": "why-not-downloaded",
+  "name": "Why not downloaded?",
+  "version": "1.0.0",
+  "author": "merlinmarijn",
+  "description": "See on each title page why HolyArrs found releases but picked none, grouped by the rule that stopped them.",
+  "long_description": "When a search finds 200 releases and grabs nothing, this plugin tells you why. It reads the verdict HolyArrs stored for every release in a title's newest searches and groups the releases by the rule that stopped them: wrong language, size, too few seeders, quality not allowed, not enough points, turned down before and more. The title page shows a short summary with the closest miss. The full breakdown page lists every release with all its reasons, per episode. Nothing is changed; the plugin only reads.",
+  "how_it_works": [
+    "Review the plugin permissions. It only reads; it never grabs, rejects or changes anything.",
+    "Open a movie, show or artist in your Library. When something is still missing, a Why not downloaded? section shows what the newest searches found and what stopped each release.",
+    "Open the full breakdown for every release and its reasons, per episode. It opens the title you looked at last, or find another one.",
+    "HolyArrs keeps search results for 14 days. After you change pick rules, search again to see what the new rules say."
+  ],
+  "category": "Downloads",
+  "licence": "MIT",
+  "repo": "https://github.com/merlinmarijn/holyarss-plugins",
+  "support_email": "helpdesk@mynasbox.eu",
+  "icon_file": "icon.svg",
+  "min_app_version": "1.3.0",
+  "resources": {"memory_mib": 128},
+  "access": {
+    "hosts": [],
+    "folders": [],
+    "actions": [
+      "pages.add",
+      "pages.title-section",
+      "library.read",
+      "downloads.search.read"
+    ]
+  },
+  "settings": [
+    {
+      "key": "show_when",
+      "label": "Show the section",
+      "type": "select",
+      "options": ["Only when something is missing", "On every searched title"],
+      "default": "Only when something is missing",
+      "help": "Only when something is missing keeps the section off titles you already have."
+    },
+    {
+      "key": "include_upgrades",
+      "label": "Count better copies too",
+      "type": "toggle",
+      "default": false,
+      "help": "Also explain searches for a better copy of a file you already have."
+    },
+    {
+      "key": "show_names",
+      "label": "Show release and Source names on title pages",
+      "type": "toggle",
+      "default": false,
+      "help": "Everyone who can open a title sees its section. Off keeps release and Source names to the breakdown page, which needs the right to manage the Library."
+    }
+  ],
+  "whats_new": "First version."
+}
