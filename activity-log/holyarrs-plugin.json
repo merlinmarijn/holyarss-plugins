@@ -1,14 +1,15 @@
 {
   "id": "activity-log",
   "name": "Live Activity",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "author": "merlinmarijn",
-  "description": "Watch searches, downloads and imports live. Review and resolve downloads that need your decision.",
-  "long_description": "Follow a search from the first source checked through to import. Under Needs you, open the actions menu for a download to see why it stopped, compare files and choose a fix. Review the affected episode or pack before confirming. Manual matching can scan a downloads folder you choose. Background work stays hidden unless enabled.",
+  "description": "Watch searches, downloads and imports live. Open anything that went wrong to see why, and resolve downloads that need your decision.",
+  "long_description": "Follow a search from the first source checked through to import. In Recent, select a search that grabbed nothing, a failed download or a failed import to open it and read why: for a search, what happened to every release it found (\"112 were in the wrong language\"), the closest miss and where to change the rule. Under Needs you, open the actions menu for a download to see why it stopped, compare files and choose a fix. Review the affected episode or pack before confirming. Manual matching can scan a downloads folder you choose. Background work stays hidden unless enabled.",
   "how_it_works": [
     "Review the plugin permissions. Choose a completed downloads folder only if you want to match files by hand.",
     "Open Live Activity from its plugin card. Where available, turn on In the sidebar and keep Plugin's choice to place it after Downloads under Activity.",
     "Start a search anywhere in HolyArrs; the page shows it under Now within a few seconds.",
+    "Under Recent, select a line marked Why to open it and read the reason. Select it again to close it.",
     "Hover over a Needs you row or tap its menu, review the issue and confirm your choice."
   ],
   "category": "Downloads",
@@ -20,7 +21,12 @@
   "access": {
     "hosts": [],
     "folders": [
-      {"name": "downloads", "mode": "read", "why": "Optional. Match downloaded files to a pending decision and import a copy.", "required": false}
+      {
+        "name": "downloads",
+        "mode": "read",
+        "why": "Optional. Match downloaded files to a pending decision and import a copy.",
+        "required": false
+      }
     ],
     "actions": [
       "pages.add",
@@ -65,5 +71,5 @@
       "help": "How many lines the Recent timeline shows. 10 to 200."
     }
   ],
-  "whats_new": "Find pending episode and track decisions even when downloads finish out of order. Show which release HolyArrs will reject and keep manual matching on the selected download."
+  "whats_new": "Select a search that grabbed nothing, a failed or stalled download, or a failed import under Recent to see why. A search shows what happened to every release it found, the closest miss and which rule to change."
 }

@@ -7,6 +7,18 @@ A HolyArrs plugin that adds a **Live Activity** page under Plugins. It shows wha
 
 Background upkeep, like feed checks, health checks and detail refreshes, stays hidden unless you turn it on.
 
+## See why
+
+Under **Recent**, a line that has a reason shows **Why**. Select it to open the line downwards; select it again to close it.
+
+- **A search that grabbed nothing** (red, *Grabbed nothing*): what happened to every release it found, largest group first, such as "112 were in the wrong language", with the rule's own words and where to change it. **Show them** lists the releases. Below that, the closest miss: the release with the most points that only one rule stopped.
+- **A search that grabbed something**: the same breakdown, so you can see what it passed over.
+- **A failed search**: which Sources did not answer and why.
+- **A failed, stalled or removed download**: the reason, the release, the downloader and the folder.
+- **A failed or turned-down import**: each file and why it was not imported.
+
+HolyArrs keeps only each episode's or movie's newest search, for 14 days; an older search says its results are gone. If your pick rules changed after a search, it says so. Opening a line reads `GET /api/v1/titles/{id}/releases` (`library.read`) and changes nothing.
+
 ## Resolve a download
 
 Under **Now > Needs you**, hover over a row, tab to its actions button or tap **...** on a touch screen. **Review details** shows the reason, release, available file comparisons and audio requirements. Select an episode or track to review it individually. Search, reject and stop also offer the pending items in a pack when HolyArrs identifies the same set.
@@ -36,6 +48,7 @@ It reads:
 | `GET /api/v1/downloads/view` | `downloads.read` |
 | `GET /api/v1/needs-decision` | `downloads.decisions.read` |
 | `GET /api/v1/titles/{id}` (audio requirements) | `library.read` |
+| `GET /api/v1/titles/{id}/releases` (Why on a search) | `library.read` |
 | `GET /api/v1/events` (search, download and import kinds only) | `alerts.events.read` |
 
 Plus `pages.add` for the page itself.

@@ -44,6 +44,12 @@ func TestServeFile(t *testing.T) {
 	if bytes.Contains(ans.Body, []byte("/*DECISIONS*/")) || !bytes.Contains(ans.Body, decisionJS) {
 		t.Fatal("decision actions missing from served page")
 	}
+	if bytes.Contains(ans.Body, []byte("/*REASONS*/")) || !bytes.Contains(ans.Body, []byte("function toggleWhy")) {
+		t.Fatal("reasons missing from served page")
+	}
+	if bytes.Contains(ans.Body, labelsMark) || !bytes.Contains(ans.Body, []byte(`"hard.language":{"name":"Wrong language"`)) {
+		t.Fatal("reason words missing from served page")
+	}
 	for _, p := range []string{"other.html", "../activity.html", ""} {
 		raw, _ := json.Marshal(map[string]string{"path": p})
 		if a := serveFile(job{ID: "2", Op: "file", Payload: raw}, cfg); a.Status != 404 {
@@ -52,6 +58,17 @@ func TestServeFile(t *testing.T) {
 	}
 	if a := serveFile(job{ID: "3", Op: "other"}, cfg); a.Status != 404 {
 		t.Fatalf("unknown op: %d", a.Status)
+	}
+}
+
+func TestReasonWords(t *testing.T) {
+	for code, l := range labels {
+		if l.Name == "" || l.Why == "" {
+			t.Errorf("%s: name or why missing", code)
+		}
+	}
+	if bytes.Count(reasonsJS, labelsMark) != 1 || bytes.Count(activityHTML, []byte("/*REASONS*/")) != 1 {
+		t.Fatal("reason marks must be in the page once")
 	}
 }
 

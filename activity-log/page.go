@@ -13,8 +13,23 @@ var activityHTML []byte
 //go:embed page/decisions.js
 var decisionJS []byte
 
-// Serve the controls inline so a page still needs just one sandboxed file request.
-var pageTemplate = bytes.Replace(activityHTML, []byte("/*DECISIONS*/"), decisionJS, 1)
+//go:embed page/reasons.js
+var reasonsJS []byte
+
+// Serve the scripts inline so a page still needs just one sandboxed file
+// request. The reason words go in once: they never change while running.
+var pageTemplate = func() []byte {
+	b := bytes.Replace(activityHTML, []byte("/*DECISIONS*/"), decisionJS, 1)
+	b = bytes.Replace(b, []byte("/*REASONS*/"), reasonsJS, 1)
+	var words bytes.Buffer
+	enc := json.NewEncoder(&words)
+	enc.SetEscapeHTML(true) // "<" and ">" as \u003c: safe inside <script>
+	_ = enc.Encode(reasons)
+	return bytes.Replace(b, labelsMark, bytes.TrimSpace(words.Bytes()), 1)
+}()
+
+// labelsMark is where the reason words go.
+var labelsMark = []byte("/*LABELS*/null")
 
 // settingsMark is replaced with the owner's settings each time the page is served.
 var settingsMark = []byte("/*SETTINGS*/null")

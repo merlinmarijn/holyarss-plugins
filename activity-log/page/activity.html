@@ -250,6 +250,51 @@
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
   }
+
+  /* ---- Why: a Recent line opens downwards to show its reason ---- */
+  .ev.can-why { cursor: pointer; }
+  .ev.can-why:focus-visible { outline: 2px solid var(--c); outline-offset: 2px; }
+  .why-hint { display: inline-flex; align-items: center; gap: 3px; color: var(--c); font: 600 12px/1.3 var(--font); }
+  .why-hint::after { content: "›"; display: inline-block; transition: transform var(--dur) var(--ease-out); }
+  .ev.open .why-hint::after { transform: rotate(90deg); }
+  .why { grid-column: 1 / -1; cursor: auto; margin: 2px -4px -1px; padding: 12px 14px; border-radius: var(--r-btn); background: var(--surface-1);
+    box-shadow: var(--shadow-card); font: 400 13px/1.45 var(--font); color: var(--text); animation: whyIn var(--dur) var(--ease-out); }
+  @keyframes whyIn { from { opacity: 0; transform: translateY(-4px); } }
+  .why > div > :first-child { margin-top: 0; }
+  .why h4 { margin: 12px 0 6px; font: 600 11px/1.25 var(--font); letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted); }
+  .why p { margin: 0 0 6px; }
+  .why .muted { color: var(--text-muted); }
+  .why-wait { color: var(--text-muted); }
+  .why .spin { display: inline-block; width: 13px; height: 13px; margin-right: 8px; vertical-align: -2px; border: 2px solid var(--line-strong);
+    border-top-color: var(--text-muted); border-radius: 50%; animation: whySpin .8s linear infinite; }
+  @keyframes whySpin { to { transform: rotate(360deg); } }
+  .why-list { margin: 0 0 6px; padding-left: 18px; display: grid; gap: 3px; }
+  .why-list.sub { margin: 4px 0 0; color: var(--text-muted); }
+  .why-file { font: 500 12px/1.35 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+  .why-tag { margin-left: 8px; padding: 2px 7px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text-muted); font: 600 11px/1.3 var(--font); }
+  .why-facts { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; margin: 10px 0 0; }
+  .why-facts dt { color: var(--text-muted); }
+  .why-facts dd { margin: 0; overflow-wrap: anywhere; }
+  .why-note { padding: 8px 10px; border-radius: var(--r-sm); background: color-mix(in srgb, var(--c-search) 10%, transparent); }
+  .why-todo { margin-top: 10px !important; }
+  .why-reason { padding: 7px 0; border-top: 1px solid var(--line); }
+  .why-reason:first-of-type { border-top: 0; }
+  .why-reason > button { display: flex; justify-content: space-between; gap: 10px; width: 100%; padding: 0; border: 0; background: none;
+    color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .why-reason b { font: 600 13.5px/1.35 var(--font); }
+  .why-more { flex: none; color: var(--text-muted); font-size: 12px; }
+  .why-meter { height: 5px; margin: 5px 0 4px; border-radius: var(--r-pill); background: var(--surface-2); overflow: hidden; }
+  .why-meter i { display: block; height: 100%; border-radius: inherit; background: var(--rc); }
+  .why-detail { color: var(--text-muted); overflow-wrap: anywhere; }
+  .why-fix { color: var(--text); }
+  .why-rels { display: grid; gap: 2px; margin-top: 6px; }
+  .why-rel { padding: 7px 9px; border-radius: var(--r-sm); background: var(--surface-2); }
+  .why-name { font: 500 12px/1.35 ui-monospace, 'SF Mono', Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+  .why-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 2px; color: var(--text-muted); font-size: 12px; }
+  .why-meta .bad { color: var(--c-failed); }
+  .why-showmore { justify-self: start; margin-top: 4px; padding: 5px 11px; border: 0; border-radius: var(--r-pill); background: var(--surface-2); color: var(--text); font: 500 12px/1 var(--font); cursor: pointer; }
+  .why-close { padding: 9px 11px; border-radius: var(--r-btn); background: color-mix(in srgb, var(--c-waiting) 10%, transparent); }
+  .why-close .why-rel { margin-top: 6px; background: var(--surface-1); }
 </style>
 </head>
 <body>
@@ -541,6 +586,8 @@
 
   /*DECISIONS*/
 
+  /*REASONS*/
+
   // ---- keyed rendering: cards stay put and update in place ----
   var cards = {};
   function makeCard(it) {
@@ -728,7 +775,7 @@
       case "shown": return ["search", "Listed " + plural(s.found, "release", "releases") + " to choose from"];
       case "episodes": return ["search", "No season pack; searching episode by episode"];
       case "album": return ["search", "Moved on to an album search"];
-      case "none": return ["search", s.found ? "Found " + plural(s.found, "release", "releases") + ", none good enough" : "Found nothing"];
+      case "none": return ["failed", s.found ? "Found " + plural(s.found, "release", "releases") + ", none passed your pick rules" : "Found no releases at all"];
       case "failed": return ["failed", "Search failed" + (s.error ? ": " + s.error : "")];
     }
     return ["search", s.state === "cancelled" ? "Cancelled" : "Done"];
@@ -740,13 +787,13 @@
       if (hidden(s)) return;
       var l = searchLine(s), o = searchOutcome(s);
       out.push({ key: "s" + s.job_id, at: ms(s.ended_at || s.started_at), type: o[0], what: l.what, ep: l.ep,
-        tag: s.kind === "search_missing" ? "Searched missing" : s.by_hand ? "Searched by hand" : "Searched", sub: o[1] });
+        tag: s.outcome === "none" ? "Grabbed nothing" : s.kind === "search_missing" ? "Searched missing" : s.by_hand ? "Searched by hand" : "Searched", sub: o[1], search: s });
     });
     (events && events.events || []).forEach(function (e) {
       var w = EVENT[e.Kind]; if (!w) return;
       out.push({ key: "e" + e.ID, at: ms(e.At), type: w[0], what: e.title_name || w[1],
         ep: [epLabel(e.episode), e.version].filter(Boolean).join(" · "), tag: w[1],
-        sub: e.Summary && e.Summary !== e.title_name ? e.Summary : "" });
+        sub: e.Summary && e.Summary !== e.title_name ? e.Summary : "", event: e });
     });
     out.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
     return out.slice(0, CFG.recent_count || 40);
@@ -781,8 +828,17 @@
         var n = el("div", "ev"), body = el("div", "body"), what = el("div", "what"), sub = el("div", "sub"), side = el("div", "side"), t1 = el("span", "big"), t2 = el("span");
         side.appendChild(t1); side.appendChild(t2); body.appendChild(what); body.appendChild(sub); n.appendChild(body); n.appendChild(side);
         r = evEls[x.key] = { el: n, what: what, sub: sub, t1: t1, t2: t2 };
+        if (hasWhy(x)) {
+          // A line with a reason opens downwards to show it.
+          var rr = r;
+          n.classList.add("can-why"); n.tabIndex = 0; n.setAttribute("role", "button"); n.setAttribute("aria-expanded", "false");
+          side.appendChild(el("span", "why-hint", "Why"));
+          n.addEventListener("click", function () { toggleWhy(rr.x, rr); });
+          n.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleWhy(rr.x, rr); } });
+        }
         if (animate && seenRecent && !seenRecent[x.key]) n.classList.add("fresh");
       }
+      r.x = x;
       r.el.style.setProperty("--c", cvar(x.type));
       r.what.replaceChildren(el("span", "tag", x.tag), document.createTextNode(x.what));
       if (x.ep) r.what.appendChild(el("span", "ep", x.ep));
@@ -794,7 +850,7 @@
     if (!nodes.length) nodes = [el("div", "empty", filter === "all" ? "Nothing has happened yet." : "Nothing of this kind yet.")];
     box.replaceChildren.apply(box, nodes);
     var live = {}; recent.forEach(function (x) { live[x.key] = true; });
-    Object.keys(evEls).forEach(function (k) { if (!live[k]) delete evEls[k]; });
+    Object.keys(evEls).forEach(function (k) { if (!live[k]) { delete evEls[k]; delete whyOpen[k]; } });
     seenRecent = live;
   }
   function tickRecent(now) {
