@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -40,6 +41,9 @@ func TestServeFile(t *testing.T) {
 	if bytes.Contains(ans.Body, settingsMark) || !bytes.Contains(ans.Body, []byte(`"refresh_sec":7`)) {
 		t.Fatal("settings were not put into the page")
 	}
+	if bytes.Contains(ans.Body, []byte("/*DECISIONS*/")) || !bytes.Contains(ans.Body, decisionJS) {
+		t.Fatal("decision actions missing from served page")
+	}
 	for _, p := range []string{"other.html", "../activity.html", ""} {
 		raw, _ := json.Marshal(map[string]string{"path": p})
 		if a := serveFile(job{ID: "2", Op: "file", Payload: raw}, cfg); a.Status != 404 {
@@ -61,7 +65,7 @@ func TestPageMarkPresentOnce(t *testing.T) {
 // stops cleanly when the context ends.
 func TestRunAgainstFakeHolyArrs(t *testing.T) {
 	var mu sync.Mutex
-	var declared []map[string]string
+	var declared []map[string]any
 	var answered map[string]any
 	served := false
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -116,7 +120,8 @@ func TestRunAgainstFakeHolyArrs(t *testing.T) {
 		t.Fatal("did not stop after the context ended")
 	}
 
-	if len(declared) != 1 || declared[0]["id"] != "activity" || declared[0]["file"] != "activity.html" {
+	if len(declared) != 1 || declared[0]["id"] != "activity" || declared[0]["file"] != "activity.html" ||
+		!reflect.DeepEqual(declared[0]["sidebar"], map[string]any{"section": "activity", "weight": float64(0)}) {
 		t.Fatalf("declared: %v", declared)
 	}
 	if answered["job"] != "j1" {
@@ -125,5 +130,42 @@ func TestRunAgainstFakeHolyArrs(t *testing.T) {
 	data, _ := answered["data"].(map[string]any)
 	if data["status"] != float64(200) || data["body"] == "" {
 		t.Fatalf("answer data: %v", data)
+	}
+}
+
+func TestDeclarePagesOnOlderHolyArrs(t *testing.T) {
+	requests := make(chan []map[string]any, 2)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var pages []map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&pages); err != nil || len(pages) != 1 {
+			t.Errorf("invalid declaration: %v, %v", pages, err)
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		select {
+		case requests <- pages:
+		default:
+			t.Error("unexpected extra declaration")
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		if _, ok := pages[0]["sidebar"]; ok {
+			http.Error(w, `not valid: json: unknown field "sidebar"`, http.StatusBadRequest)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer srv.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	a := &app{ha: newHolyArrs(srv.URL, "tok"), log: log.New(io.Discard, "", 0)}
+	a.declarePages(ctx)
+	if len(requests) != 2 || ctx.Err() != nil {
+		t.Fatalf("expected two declarations, got %d (context: %v)", len(requests), ctx.Err())
+	}
+	first, fallback := <-requests, <-requests
+	delete(first[0], "sidebar")
+	if !reflect.DeepEqual(first, fallback) {
+		t.Fatalf("fallback changed other page fields: %v", fallback)
 	}
 }

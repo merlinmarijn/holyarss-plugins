@@ -7,6 +7,22 @@ A HolyArrs plugin that adds a **Live Activity** page under Plugins. It shows wha
 
 Background upkeep, like feed checks, health checks and detail refreshes, stays hidden unless you turn it on.
 
+## Resolve a download
+
+Under **Now > Needs you**, hover over a row, tab to its actions button or tap **...** on a touch screen. **Review details** shows the reason, release, available file comparisons and audio requirements. Select an episode or track to review it individually. Search, reject and stop also offer the pending items in a pack when HolyArrs identifies the same set.
+
+The menu offers fixes that fit the decision. Changes require confirmation. Before submitting, the plugin checks that the decision still belongs to the same download and release. A timeout does not retry the action automatically.
+
+When downloads finish out of order, HolyArrs may link a decision to a different release for the same episode or track. Live Activity checks the title and pending slot IDs, shows both downloads and restricts changes to one item. **Reject linked release and search** targets the release named on the confirmation screen. If HolyArrs withholds the selected download's import path, **Match a file in HolyArrs** opens the built-in file picker.
+
+For **Match a file by hand**, optionally grant read access to the completed downloads folder as seen by HolyArrs. The plugin asks HolyArrs to scan the affected folder and copy the file you select. Replacing a library file can permanently delete the previous file depending on HolyArrs settings. No folder grant is needed for the other actions.
+
+## Pin Live Activity
+
+On HolyArrs builds with sidebar pinning, open **Add-ons > Plugins > Live Activity > Can access**. Under **Its pages**, turn on **In the sidebar** and leave **Plugin's choice** selected. Live Activity appears under **Activity**, between **Downloads** and **History**. You can choose a different position in HolyArrs.
+
+The plugin suggests section `activity` and weight `0`. Only the owner can pin the page. Pinning leaves access permissions unchanged. If HolyArrs rejects the suggestion (including version 1.4.0), the plugin registers the same page without it. Use **Open** on the plugin card instead.
+
 ## How it works
 
 The plugin declares one page and serves its HTML. The page asks HolyArrs for data through the app's own page bridge (`postMessage`), as this plugin, every few seconds while it is open. It pauses while the tab is hidden.
@@ -18,9 +34,19 @@ It reads:
 | `GET /api/v1/searches` | `downloads.search.read` |
 | `GET /api/v1/jobs/active` | `system.jobs.read` |
 | `GET /api/v1/downloads/view` | `downloads.read` |
+| `GET /api/v1/needs-decision` | `downloads.decisions.read` |
+| `GET /api/v1/titles/{id}` (audio requirements) | `library.read` |
 | `GET /api/v1/events` (search, download and import kinds only) | `alerts.events.read` |
 
 Plus `pages.add` for the page itself.
+
+Opening the menu does not change anything. These actions use the signed-in user's permissions and the plugin's approved scopes.
+
+| Route | Permission |
+|---|---|
+| `POST /api/v1/needs-decision/{slot_id}/decide` | `downloads.decisions.change` |
+| `POST /api/v1/downloads/{id}/import`, `PUT /api/v1/downloads/{id}/edition` | `downloads.change` |
+| `POST /api/v1/manual-import/scan`, `POST /api/v1/manual-import` | `files.import.change` |
 
 ## Settings
 
@@ -34,10 +60,10 @@ Plus `pages.add` for the page itself.
 ## Hosts, folders, data
 
 - **Hosts:** none. The plugin never leaves your server.
-- **Folders:** none.
+- **Folders:** optional read-only access to a completed downloads folder for manual matching.
 - **Data:** nothing is stored. The chosen filter is kept in your own browser.
 
-It only reads. It never starts, stops or changes anything.
+On upgrade, approve the new scopes in HolyArrs before using the updated plugin.
 
 ## Build
 

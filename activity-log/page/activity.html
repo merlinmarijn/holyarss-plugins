@@ -100,11 +100,12 @@
 
   /* ---- Now: cards ---- */
   .now { display: block; }
-  .card { position: relative; display: grid; grid-template-columns: 40px 1fr auto; gap: 12px; align-items: center;
-    padding: 12px 14px 12px 16px; border-radius: var(--r-card); background: var(--surface-1); box-shadow: var(--shadow-card);
+  .card { position: relative; border-radius: var(--r-card); box-shadow: var(--shadow-card); isolation: isolate;
     overflow: hidden; transition: opacity var(--dur) var(--ease-out), transform var(--dur) var(--ease-out); }
-  .card::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--c); }
-  .card::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  .face { position: relative; display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center;
+    padding: 12px 14px 12px 16px; background: var(--surface-1); }
+  .face::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 3px; background: var(--c); }
+  .face::after { content: ""; position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(120% 140% at 0% 50%, color-mix(in srgb, var(--c) 9%, transparent), transparent 55%); }
   .card.enter { opacity: 0; transform: translateY(6px); }
   .card.leave { opacity: 0; transform: scale(.98); transition-timing-function: var(--ease-in); }
@@ -184,11 +185,61 @@
   .banner { display: none; margin-top: 16px; padding: 10px 14px; border-radius: var(--r-btn); font: 500 13px/1.4 var(--font);
     background: color-mix(in srgb, var(--c-waiting) 14%, transparent); color: var(--text); }
   .banner.show { display: block; }
+  .face .side { min-width:0; }
+  .face .side span { max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+  /* The face covers the action. Reserve its travel so long reasons never reflow on hover. */
+  .actionable { --action-width:60px; --reveal:0px; --slide:var(--dur) var(--ease-out); }
+  .actionable:is(:hover,:has(.fix:focus-visible, .fix[aria-expanded=true])) { --reveal:var(--action-width); }
+  .actionable .face { clip-path:inset(0 var(--reveal) 0 0); transition:clip-path var(--slide); }
+  .actionable .body { padding-right:var(--action-width); }
+  .actionable .side { transform:translateX(calc(-1 * var(--reveal))); transition:transform var(--slide); }
+  .fix { position:absolute; z-index:-1; inset:0 0 0 auto; width:var(--action-width); padding:0; border:0; border-radius:0;
+    display:grid; place-items:center; cursor:pointer; color:var(--c); background:color-mix(in srgb,var(--c) 18%,var(--surface-1));
+    transform:translateX(calc((var(--action-width) - var(--reveal)) / 3)); transition:transform var(--slide),background var(--dur-fast); }
+  .fix svg.i { width:22px; height:22px; fill:currentColor; stroke-width:1.5; }
+  .fix[hidden] { display:none; }
+  .fix:hover,.fix[aria-expanded=true] { background:color-mix(in srgb,var(--c) 28%,var(--surface-1)); }
+  .fix:focus-visible { outline:2px solid currentColor; outline-offset:-4px; }
+  .resolve :focus-visible { outline:2px solid var(--c-decision); outline-offset:2px; }
+  .resolve { background:var(--surface-1); color:var(--text); border:1px solid var(--line-strong); border-radius:var(--r-panel);
+    box-shadow:var(--shadow-pop); padding:18px; width:min(460px,calc(100vw - 24px)); max-height:calc(100dvh - 24px);
+    overflow:auto; overflow-wrap:anywhere; overscroll-behavior:contain; }
+  .resolve::backdrop { background:rgb(0 0 0 / 40%); }
+  .resolve.dropdown { position:fixed; margin:0; padding:8px; width:min(330px,calc(100vw - 24px)); }
+  .resolve.dropdown::backdrop { background:transparent; }
+  .resolve .intro { padding:2px 3px 12px; }
+  .dropdown .intro { padding:8px 10px 12px; border-bottom:1px solid var(--line); margin-bottom:5px; }
+  .resolve h2 { display:block; margin:0; font-size:16px; }
+  .resolve p,.resolve summary { margin:6px 0 0; color:var(--text-muted); font:400 13px/1.45 var(--font); }
+  .resolve summary { cursor:pointer; }
+  .resolve button,.resolve select,.resolve input { font:500 14px/1.3 var(--font); color:inherit; border:0; padding:10px 12px; border-radius:var(--r-btn); background:var(--surface-2); cursor:pointer; }
+  .resolve label { display:block; margin:10px 0; font-weight:600; }
+  .resolve select,.resolve input { display:block; width:100%; margin-top:5px; border:1px solid var(--line-strong); }
+  .resolve input { cursor:text; }
+  .resolve .choice { background:none; display:flex; align-items:center; gap:10px; text-align:left; width:100%; }
+  .resolve .choice svg { color:var(--text-muted); }
+  .resolve button:hover { background:var(--surface-3); }
+  .resolve .danger,.resolve .error { color:var(--fail); }
+  .resolve .facts { margin:10px 0; padding:12px; border-radius:var(--r-btn); background:var(--surface-2); }
+  .resolve .facts p:first-child { margin:0; }
+  .resolve .footer { margin-top:18px; display:flex; gap:8px; flex-wrap:wrap; justify-content:flex-end; }
+  .resolve .primary { color:var(--bg); background:var(--text); font-weight:600; }
+  .resolve .primary:hover { background:color-mix(in srgb, var(--text) 88%, var(--bg)); }
+  .resolve button:disabled { opacity:.55; cursor:wait; }
+  .notice { position:fixed; z-index:30; bottom:20px; left:50%; transform:translateX(-50%); background:var(--text); color:var(--bg);
+    width:max-content; max-width:90vw; border-radius:var(--r-btn); box-shadow:var(--shadow-pop); padding:12px 16px; }
+  .notice:empty { display:none; }
+  @media (hover:none), (pointer:coarse), (max-width:560px) {
+    .actionable { --action-width:50px; --reveal:var(--action-width); }
+    .resolve .choice { min-height:44px; }
+  }
 
   @media (max-width: 560px) {
-    .card { grid-template-columns: 36px 1fr; }
+    .face { grid-template-columns: 36px minmax(0, 1fr); }
     .tile { width: 36px; height: 36px; }
     .side { grid-column: 2; justify-items: start; grid-auto-flow: column; gap: 10px; }
+    .face .side { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:center; }
+    .actionable .side { transform:none; padding-right:var(--action-width); }
     .bar { grid-column: 1 / 3; }
     .what { white-space: normal; }
     .pop { left: 0; right: auto; transform-origin: top left; }
@@ -235,6 +286,8 @@
     <div class="tl" id="recent"><div class="empty">Loading…</div></div>
   </section>
 </main>
+<dialog id="resolve" class="resolve" aria-labelledby="resolveTitle"></dialog>
+<div class="notice" role="status" id="notice"></div>
 <script>
 (function () {
   "use strict";
@@ -244,6 +297,11 @@
 
   // ---- the kinds of activity, each with its own colour ----
   var ICON = {
+    actions: "M5 10.8a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4M12 10.8a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4M19 10.8a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4",
+    again: "M3 11a9 9 0 1 1 2 7M3 4v7h7",
+    stop: "M5 5h14v14H5z",
+    info: "M12 21a9 9 0 1 1 0-18 9 9 0 0 1 0 18M12 11v5m0-9h.01",
+    open: "M5 19 19 5M6 5h13v13",
     search: "M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14zM21 21l-4.35-4.35",
     pick: "M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z",
     download: "M12 3v12M7 10l5 5 5-5M5 21h14",
@@ -281,13 +339,14 @@
     var w = waiting[d.id]; delete waiting[d.id]; clearTimeout(w.t);
     w.ok({ status: d.status, body: d.body });
   });
-  function call(path) {
+  function bridge(message) {
     return new Promise(function (ok) {
       var id = "a" + (++seq);
       waiting[id] = { ok: ok, t: setTimeout(function () { delete waiting[id]; ok({ status: 0, body: null }); }, 15000) };
-      window.parent.postMessage({ id: id, method: "GET", path: path }, "*");
+      window.parent.postMessage(Object.assign({ id: id }, message), "*");
     });
   }
+  function call(path, method, body) { return bridge({ path: path, method: method || "GET", body: body }); }
 
   // ---- helpers ----
   function $(id) { return document.getElementById(id); }
@@ -456,13 +515,13 @@
         var type = "download", group = null, fixed = null;
         if (d.phase === "importing") { type = "import"; fixed = { sub: "Importing into the library", big: "Importing", bar: "busy" }; }
         else if (d.phase === "waiting_to_import") { type = "waiting"; fixed = { sub: "Downloaded · waiting to import", big: "100%", bar: 1 }; }
-        else if (d.phase === "needs_a_decision") { type = "decision"; fixed = { sub: "Needs your decision before it is imported", big: "Needs you", bar: null }; }
+        else if (d.phase === "needs_a_decision") { type = "decision"; fixed = { sub: shortReason(d.refused_why), big: "Needs you", bar: null }; }
         else if (d.state === "stalled") { type = "waiting"; fixed = { sub: d.text || "Stalled", big: pct(d.progress), bar: clamp01(d.progress) }; }
         else if (d.state === "paused") { type = "waiting"; fixed = { sub: d.text || "Paused in the downloader", big: pct(d.progress), bar: clamp01(d.progress) }; }
         else if (inQueue(d)) { type = "waiting"; group = "q-download"; fixed = { sub: "In the " + (d.downloader || "downloader") + " queue", big: clamp01(d.progress) > 0 ? pct(d.progress) : "Queued", bar: clamp01(d.progress) > 0 ? clamp01(d.progress) : null }; }
         else if (d.state !== "downloading") { fixed = { sub: d.label || d.text || "Waiting for the downloader", big: "Starting", bar: "busy" }; }
         var p0 = clamp01(d.progress), eta0 = d.eta != null && d.eta > 0 ? d.eta : null;
-        out.push({ key: key, type: type, group: group || type, what: what, ep: ep, running: !fixed || type === "import", live: function (now) {
+        out.push({ key: key, type: type, group: group || type, what: what, ep: ep, download: d, running: !fixed || type === "import", live: function (now) {
           var small = [d.downloader].filter(Boolean).join("");
           if (fixed) return { sub: fixed.sub, big: fixed.big, small: small, bar: fixed.bar };
           // Downloading: move on at the speed the downloader reported.
@@ -480,6 +539,8 @@
     return out;
   }
 
+  /*DECISIONS*/
+
   // ---- keyed rendering: cards stay put and update in place ----
   var cards = {};
   function makeCard(it) {
@@ -490,15 +551,24 @@
     var side = el("div", "side"), big = el("span", "big"), small = el("span");
     side.appendChild(big); side.appendChild(small);
     var bar = el("div", "bar"), fill = el("i"); bar.appendChild(fill);
-    c.appendChild(t); c.appendChild(body); c.appendChild(side); c.appendChild(bar);
-    return { el: c, tile: t, name: name, ep: ep, sub: sub, big: big, small: small, bar: bar, fill: fill, type: null };
+    var face = el("div", "face"), fix = el("button", "fix");
+    fix.type = "button"; fix.title = "Resolve download"; fix.appendChild(icon("actions"));
+    fix.setAttribute("aria-haspopup", "dialog"); fix.setAttribute("aria-controls", "resolve");
+    fix.setAttribute("aria-expanded", "false");
+    fix.onclick = function () { openDecision(fix, it.key); };
+    face.append(t, body, side, bar);
+    c.append(face, fix);
+    return { el: c, tile: t, name: name, ep: ep, sub: sub, big: big, small: small, fix: fix, bar: bar, fill: fill, type: null };
   }
   function paintCard(cd, it, now) {
     if (cd.type !== it.type) {
       cd.type = it.type;
       cd.el.style.setProperty("--c", cvar(it.type));
       cd.tile.replaceChildren(icon(it.type));
+      cd.fix.hidden = it.type !== "decision";
+      cd.el.classList.toggle("actionable", !cd.fix.hidden);
     }
+    if (!cd.fix.hidden) cd.fix.setAttribute("aria-label", "Resolve " + [it.what, it.ep].filter(Boolean).join(" "));
     cd.el.classList.toggle("live", !!it.running);
     setText(cd.name, it.what); setText(cd.ep, it.ep);
     var v = it.live(now);
@@ -775,7 +845,8 @@
       }
     }).finally(function () {
       busy = false;
-      if (!document.hidden) schedule(items.length ? REFRESH : IDLE_REFRESH);
+      if (!document.hidden) schedule(refreshAfterAction ? 0 : items.length ? REFRESH : IDLE_REFRESH);
+      refreshAfterAction = false;
     });
   }
 

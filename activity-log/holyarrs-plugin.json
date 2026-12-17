@@ -1,15 +1,15 @@
 {
   "id": "activity-log",
   "name": "Live Activity",
-  "version": "1.2.0",
+  "version": "1.4.1",
   "author": "merlinmarijn",
-  "description": "A live page of what HolyArrs is doing now: searches, downloads and imports, plus a short timeline of what just happened.",
-  "long_description": "Adds a Live Activity page under Plugins. Click Search on an episode, a season or a show, open the page and watch it work: what it is searching for, what it found and picked, the download with its progress and time left, and the import into your library. A Recent timeline lists searches, grabs, downloads, imports, upgrades and problems in plain words, with filters. Background upkeep such as health checks and detail refreshes stays hidden unless you turn it on. The plugin only reads; it starts, stops and changes nothing, talks to no website and stores nothing.",
+  "description": "Watch searches, downloads and imports live. Review and resolve downloads that need your decision.",
+  "long_description": "Follow a search from the first source checked through to import. Under Needs you, open the actions menu for a download to see why it stopped, compare files and choose a fix. Review the affected episode or pack before confirming. Manual matching can scan a downloads folder you choose. Background work stays hidden unless enabled.",
   "how_it_works": [
-    "Install the plugin and approve its read-only permissions.",
-    "Open Plugins, then Live Activity.",
+    "Review the plugin permissions. Choose a completed downloads folder only if you want to match files by hand.",
+    "Open Live Activity from its plugin card. Where available, turn on In the sidebar and keep Plugin's choice to place it after Downloads under Activity.",
     "Start a search anywhere in HolyArrs; the page shows it under Now within a few seconds.",
-    "Recent lists what each search found, what was sent to download, and what was imported."
+    "Hover over a Needs you row or tap its menu, review the issue and confirm your choice."
   ],
   "category": "Downloads",
   "licence": "MIT",
@@ -19,11 +19,18 @@
   "min_app_version": "1.3.0",
   "access": {
     "hosts": [],
-    "folders": [],
+    "folders": [
+      {"name": "downloads", "mode": "read", "why": "Optional. Match downloaded files to a pending decision and import a copy.", "required": false}
+    ],
     "actions": [
       "pages.add",
       "downloads.search.read",
       "downloads.read",
+      "downloads.decisions.read",
+      "downloads.decisions.change",
+      "downloads.change",
+      "library.read",
+      "files.import.change",
       "system.jobs.read",
       "alerts.events.read"
     ]
@@ -58,5 +65,5 @@
       "help": "How many lines the Recent timeline shows. 10 to 200."
     }
   ],
-  "whats_new": "Only the download that is really moving shows as Downloading; the rest of a SABnzbd queue shows as queued. Now and Recent are tabs, long queues fold into groups, and Recent rows keep a steady colour instead of flashing."
+  "whats_new": "Find pending episode and track decisions even when downloads finish out of order. Show which release HolyArrs will reject and keep manual matching on the selected download."
 }

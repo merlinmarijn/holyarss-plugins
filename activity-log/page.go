@@ -10,6 +10,12 @@ import (
 //go:embed page/activity.html
 var activityHTML []byte
 
+//go:embed page/decisions.js
+var decisionJS []byte
+
+// Serve the controls inline so a page still needs just one sandboxed file request.
+var pageTemplate = bytes.Replace(activityHTML, []byte("/*DECISIONS*/"), decisionJS, 1)
+
 // settingsMark is replaced with the owner's settings each time the page is served.
 var settingsMark = []byte("/*SETTINGS*/null")
 
@@ -40,5 +46,5 @@ func serveFile(j job, cfg config) fileAnswer {
 
 func pageHTML(cfg config) []byte {
 	s, _ := json.Marshal(cfg) // only numbers and booleans: safe inside <script>
-	return bytes.Replace(activityHTML, settingsMark, s, 1)
+	return bytes.Replace(pageTemplate, settingsMark, s, 1)
 }

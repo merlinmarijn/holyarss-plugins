@@ -3,9 +3,7 @@
 // short timeline of what just happened, in plain words.
 //
 // The plugin itself only declares the page and serves its one file. The page
-// reads HolyArrs through the app's postMessage bridge, as the plugin, so it
-// sees only what this plugin's permissions allow. Nothing is changed and
-// nothing is stored.
+// uses the app's postMessage bridge for live data and confirmed decisions.
 package main
 
 import (
@@ -90,16 +88,27 @@ func (a *app) run(ctx context.Context) {
 // declarePages tells HolyArrs about the page, retrying until it works or the
 // plugin stops.
 func (a *app) declarePages(ctx context.Context) {
-	pages := []map[string]string{{"id": "activity", "title": "Live Activity", "file": "activity.html"}}
+	// HolyArrs sorts its own links first on ties. Weight 0 puts us after Downloads.
+	page := map[string]any{
+		"id": "activity", "title": "Live Activity", "file": "activity.html",
+		"sidebar": map[string]any{"section": "activity", "weight": 0},
+	}
+	pages := []map[string]any{page}
 	wait := time.Second
 	for {
 		err := a.ha.send(ctx, http.MethodPut, pagesHook, pages)
 		if err == nil {
-			a.log.Print("Live Activity page is ready under Plugins")
+			a.log.Print("Live Activity page is ready")
 			return
 		}
 		if ctx.Err() != nil {
 			return
+		}
+		// Older hosts reject unknown page fields. Retry once without the suggestion.
+		if errors.Is(err, errBadRequest) && page["sidebar"] != nil {
+			delete(page, "sidebar")
+			a.log.Print("HolyArrs rejected the sidebar suggestion; retrying without it")
+			continue
 		}
 		if errors.Is(err, errRefused) {
 			a.log.Printf("HolyArrs refused the page (%v); approve the pages.add permission on the Plugins page", err)

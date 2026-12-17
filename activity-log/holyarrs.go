@@ -15,6 +15,7 @@ import (
 const pagesHook = "/api/v1/plugin-hooks/pages"
 
 var errRefused = errors.New("refused")
+var errBadRequest = errors.New("bad request")
 
 type holyArrs struct {
 	target string
@@ -66,6 +67,8 @@ func (h *holyArrs) send(ctx context.Context, method, path string, body any) erro
 	switch {
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		return fmt.Errorf("%w: %s", errRefused, bytes.TrimSpace(msg))
+	case resp.StatusCode == http.StatusBadRequest:
+		return fmt.Errorf("%w: %s", errBadRequest, bytes.TrimSpace(msg))
 	case resp.StatusCode >= 300:
 		return fmt.Errorf("HolyArrs answered %d: %s", resp.StatusCode, bytes.TrimSpace(msg))
 	}
