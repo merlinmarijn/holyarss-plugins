@@ -25,11 +25,11 @@ type fileAnswer struct {
 // pageData is handed to the page: the reason names, so the page and the
 // title sections use the same words, and the titles opened lately.
 type pageData struct {
-	Labels     map[string]label  `json:"labels"`
-	StepLabels map[string]string `json:"step_labels"`
-	Waiting    []string          `json:"waiting_states"`
-	Recent     []int64           `json:"recent"`
-	Upgrades   bool              `json:"upgrades"`
+	Labels     map[string]label `json:"labels"`
+	StepLabels map[string]label `json:"step_labels"`
+	Waiting    []string         `json:"waiting_states"`
+	Recent     []int64          `json:"recent"`
+	Upgrades   bool             `json:"upgrades"`
 }
 
 func (a *app) answerPage(_ context.Context, j job) (any, string) {

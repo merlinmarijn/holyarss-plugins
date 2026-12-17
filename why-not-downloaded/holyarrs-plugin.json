@@ -4,12 +4,12 @@
   "version": "1.0.0",
   "author": "merlinmarijn",
   "description": "See on each title page why HolyArrs found releases but picked none, grouped by the rule that stopped them.",
-  "long_description": "When a search finds 200 releases and grabs nothing, this plugin tells you why. It reads the verdict HolyArrs stored for every release in a title's newest searches and groups the releases by the rule that stopped them: wrong language, size, too few seeders, quality not allowed, not enough points, turned down before and more. The title page shows a short summary with the closest miss. The full breakdown page lists every release with all its reasons, per episode. Nothing is changed; the plugin only reads.",
+  "long_description": "When a search finds 200 releases and grabs nothing, this plugin tells you why in plain words. The title page says what the newest search found and what stopped the releases: 112 were in the wrong language, 41 were too big or too small, and so on, with where to change each rule. The Why not downloaded? page is a live timeline of every search, in the style of Live Activity: open one to see what happened to its releases, the closest miss and what you can do. Nothing is changed; the plugin only reads.",
   "how_it_works": [
     "Review the plugin permissions. It only reads; it never grabs, rejects or changes anything.",
-    "Open a movie, show or artist in your Library. When something is still missing, a Why not downloaded? section shows what the newest searches found and what stopped each release.",
-    "Open the full breakdown for every release and its reasons, per episode. It opens the title you looked at last, or find another one.",
-    "HolyArrs keeps search results for 14 days. After you change pick rules, search again to see what the new rules say."
+    "Open a movie, show or artist in your Library. When something is still missing, a Why not downloaded? section says in a few sentences what the newest search found and why nothing was grabbed.",
+    "Open See every search and why for a live timeline of HolyArrs' searches. Select Why on a search to see what happened to every release and what you can change.",
+    "HolyArrs keeps only the newest search per episode or movie, for 14 days. After you change pick rules, search again to see what the new rules say."
   ],
   "category": "Downloads",
   "licence": "MIT",
@@ -17,7 +17,9 @@
   "support_email": "helpdesk@mynasbox.eu",
   "icon_file": "icon.svg",
   "min_app_version": "1.3.0",
-  "resources": {"memory_mib": 128},
+  "resources": {
+    "memory_mib": 128
+  },
   "access": {
     "hosts": [],
     "folders": [],
@@ -33,7 +35,10 @@
       "key": "show_when",
       "label": "Show the section",
       "type": "select",
-      "options": ["Only when something is missing", "On every searched title"],
+      "options": [
+        "Only when something is missing",
+        "On every searched title"
+      ],
       "default": "Only when something is missing",
       "help": "Only when something is missing keeps the section off titles you already have."
     },

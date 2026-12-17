@@ -84,9 +84,12 @@ type episode struct {
 // has none on its way.
 var waitingStates = map[string]bool{"wanted": true, "needs_a_decision": true, "failed": true, "rejected": true}
 
-// label is how a reason code reads to a person.
+// label is how a reason code reads to a person: a short name, and Why, the
+// end of a sentence that starts with a count ("112 were in the wrong
+// language"). Why is written for many; says turns it for one.
 type label struct {
 	Name string `json:"name"`
+	Why  string `json:"why"`
 	Fix  string `json:"fix,omitempty"` // where to change it, when known
 }
 
@@ -94,55 +97,63 @@ const (
 	fixPickRules = "Settings > Pick rules"
 	fixSources   = "Settings > Sources"
 	fixDownload  = "Settings > Downloaders"
+	fixTurned    = "Downloads > Turned down"
 )
 
 // labels name the reason codes HolyArrs gives (mediafiles/judge*.go) plus
 // the plugin's own outcome groups. Unknown codes fall back by step.
 var labels = map[string]label{
-	"hard.language":              {"Wrong language", fixPickRules},
-	"hard.size":                  {"Size outside the allowed range", fixPickRules},
-	"hard.size_mismatch":         {"Too small for what it says it holds", ""},
-	"hard.seeders":               {"Too few seeders", fixPickRules},
-	"hard.seeders_claimed":       {"Seeder count not trusted", ""},
-	"hard.blocked_group":         {"Blocked release group", fixPickRules},
-	"hard.never":                 {"Matches a Never rule", fixPickRules},
-	"hard.gate":                  {"Not out yet", "the title's release gate"},
-	"hard.policy_reject":         {"Rejected by a release policy plugin", "Plugins"},
-	"hard.safety":                {"Failed a safety check", ""},
-	"hard.turned_down":           {"Turned down before", "Downloads > Turned down"},
-	"hard.french_version":        {"French version rule", fixPickRules},
-	"turned_down.reason":         {"Turned down before", "Downloads > Turned down"},
-	"step.not_allowed":           {"Quality not allowed", fixPickRules},
-	"step.none":                  {"Quality not in your pick rules", fixPickRules},
-	"points.below_min":           {"Not enough points", fixPickRules},
-	"match.title":                {"Different title", ""},
-	"match.none":                 {"Not matched to this title", ""},
-	"match.no_wanted_slot":       {"Not for an episode HolyArrs wants", ""},
-	"match.needs_hand_pick":      {"Needs a hand pick", "Choose a release"},
-	"match.episode":              {"Wrong episodes", ""},
-	"match.episode_past_end":     {"Episode past the season's end", ""},
-	"match.year_near":            {"Year does not match", ""},
-	"match.pack_share":           {"Season pack rule", fixPickRules},
-	"match.turned_down_some":     {"Holds episodes turned down before", ""},
-	"better.not_better":          {"Not better than your file", ""},
-	"better.lower_step":          {"Lower quality than your file", ""},
-	"better.same_release":        {"Same release as your file", ""},
-	"better.good_enough_already": {"Your file is already good enough", fixPickRules},
-	"better.under_min":           {"Upgrade too small", fixPickRules},
-	"copy.edition":               {"Wrong edition", ""},
-	"copy.audio_language_hint":   {"Audio language", ""},
-	"rank.no_downloader":         {"No downloader takes it", fixDownload},
-	"rank.source_limit":          {"Source limit reached", fixSources},
-	"outcome.chosen":             {"Passed: could be picked", ""},
-	"outcome.held":               {"Passed: waiting before grabbing", fixPickRules},
-	"outcome.passed_over":        {"Passed, but lost to a better release", ""},
-	"outcome.refused":            {"Refused", ""},
+	"hard.language":              {"Wrong language", "were in the wrong language", fixPickRules},
+	"hard.size":                  {"Wrong size", "were too big or too small", fixPickRules},
+	"hard.size_mismatch":         {"Suspiciously small", "were too small for what they claim to hold", ""},
+	"hard.seeders":               {"Too few seeders", "had too few seeders", fixPickRules},
+	"hard.seeders_claimed":       {"Seeders not trusted", "had seeder counts HolyArrs does not trust", ""},
+	"hard.blocked_group":         {"Blocked group", "came from a blocked release group", fixPickRules},
+	"hard.never":                 {"Never rule", "matched one of your Never rules", fixPickRules},
+	"hard.gate":                  {"Too early", "came out before the title's release date", ""},
+	"hard.policy_reject":         {"Release policy", "were rejected by a release policy plugin", "Plugins"},
+	"hard.safety":                {"Safety check", "failed a safety check", ""},
+	"hard.turned_down":           {"Turned down before", "were turned down before", fixTurned},
+	"hard.french_version":        {"French version rule", "broke the French version rule", fixPickRules},
+	"turned_down.reason":         {"Turned down before", "were turned down before", fixTurned},
+	"step.not_allowed":           {"Quality not allowed", "were a quality your pick rules do not allow", fixPickRules},
+	"step.none":                  {"Unknown quality", "were a quality not in your pick rules", fixPickRules},
+	"points.below_min":           {"Too few points", "scored too few points", fixPickRules},
+	"match.title":                {"Other title", "were for a different title", ""},
+	"match.none":                 {"No match", "could not be matched to this title", ""},
+	"match.no_wanted_slot":       {"Not wanted", "were for episodes HolyArrs is not looking for", ""},
+	"match.needs_hand_pick":      {"Needs a hand pick", "need you to pick them by hand", "Choose a release"},
+	"match.episode":              {"Wrong episodes", "held the wrong episodes", ""},
+	"match.episode_past_end":     {"Past the season's end", "named an episode past the season's end", ""},
+	"match.year_near":            {"Wrong year", "had the wrong year", ""},
+	"match.pack_share":           {"Season pack rule", "broke the season pack rule", fixPickRules},
+	"match.turned_down_some":     {"Holds turned-down episodes", "hold episodes you turned down before", ""},
+	"better.not_better":          {"Not better", "were no better than the file you have", ""},
+	"better.lower_step":          {"Lower quality", "were lower quality than the file you have", ""},
+	"better.same_release":        {"Same release", "were the same release as your file", ""},
+	"better.good_enough_already": {"Good enough already", "were skipped because your file is good enough", fixPickRules},
+	"better.under_min":           {"Upgrade too small", "were too small an upgrade", fixPickRules},
+	"copy.edition":               {"Wrong edition", "were the wrong edition", ""},
+	"copy.audio_language_hint":   {"Audio language", "had the wrong audio language", ""},
+	"rank.no_downloader":         {"No downloader", "had no downloader to send them to", fixDownload},
+	"rank.source_limit":          {"Source limit", "hit a Source's limit", fixSources},
+	"outcome.chosen":             {"Passed", "passed your pick rules", ""},
+	"outcome.held":               {"Waiting", "passed and are waiting before the grab", fixPickRules},
+	"outcome.passed_over":        {"Lost to a better one", "passed but lost to a better release", ""},
+	"outcome.refused":            {"Turned down", "were turned down", ""},
 }
 
-var stepLabels = map[string]string{
-	"hard": "Refused by a rule", "match": "Did not match", "better": "Not an upgrade",
-	"step": "Quality not allowed", "points": "Not enough points", "copy": "Wrong copy",
-	"wait": "Waiting", "rank": "Not ranked", "parse": "Name not understood",
+// stepLabels stand in for codes HolyArrs added after this plugin.
+var stepLabels = map[string]label{
+	"hard":   {"Broke a rule", "broke one of your pick rules", fixPickRules},
+	"match":  {"No match", "did not match what HolyArrs looks for", ""},
+	"better": {"Not an upgrade", "were not an upgrade", ""},
+	"step":   {"Quality not allowed", "were a quality your pick rules do not allow", fixPickRules},
+	"points": {"Too few points", "scored too few points", fixPickRules},
+	"copy":   {"Wrong copy", "were the wrong copy", ""},
+	"wait":   {"Waiting", "are waiting", ""},
+	"rank":   {"Not ranked", "were not ranked", ""},
+	"parse":  {"Unreadable name", "had names HolyArrs could not read", ""},
 }
 
 func labelOf(code string) label {
@@ -150,10 +161,23 @@ func labelOf(code string) label {
 		return l
 	}
 	step, _, _ := strings.Cut(code, ".")
-	if s, ok := stepLabels[step]; ok {
-		return label{Name: s}
+	if l, ok := stepLabels[step]; ok {
+		return l
 	}
-	return label{Name: code}
+	return label{Name: code, Why: "stopped on " + code}
+}
+
+// says writes "n <why>", turning the verb for one ("1 was in the wrong language").
+func says(n int, why string) string {
+	if n == 1 {
+		for _, v := range [][2]string{{"were ", "was "}, {"are ", "is "}, {"need ", "needs "}, {"hold ", "holds "}, {"hit ", "hit "}} {
+			if strings.HasPrefix(why, v[0]) {
+				why = v[1] + why[len(v[0]):]
+				break
+			}
+		}
+	}
+	return fmt.Sprintf("%d %s", n, why)
 }
 
 // verdictOf is the one reason that decided a release: its first failing
@@ -334,99 +358,94 @@ type cardRow struct {
 }
 
 const (
-	cardTitle  = "Why not downloaded?"
-	rowsMax    = 20
-	groupsMax  = 8
-	textMax    = 200
-	valueMax   = 12
-	detailLink = "/plugins/why-not-downloaded/why"
+	cardTitle   = "Why not downloaded?"
+	rowsMax     = 20
+	cardReasons = 3
+	textMax     = 200
+	valueMax    = 12
+	detailLink  = "/plugins/why-not-downloaded/why"
 )
 
-// buildCard writes a summary as a title section. Names of releases and
-// Sources stay off it unless showNames: everyone who can open the title
-// sees the section, while only library managers may read releases.
+// buildCard tells a summary as a few plain sentences: what the searches
+// found, the top reasons, the closest miss. Names of releases and Sources
+// stay off it unless showNames: everyone who can open the title sees the
+// section, while only library managers may read releases.
 func buildCard(s summary, now time.Time, showNames bool) card {
 	c := card{Title: cardTitle}
-	add := func(r cardRow) {
-		if len(c.Rows) < rowsMax-1 { // keep the last row for the link
-			c.Rows = append(c.Rows, r)
-		}
+	add := func(r cardRow) { c.Rows = append(c.Rows, r) }
+
+	ago := when("", ptr(s.Newest), now)
+	if s.Releases == 0 && s.Last != nil {
+		ago = when("", s.Last.At, now)
+	}
+	sub := strings.TrimSpace(ago)
+	if len(s.Waiting) > 0 {
+		sub = join(sub, "still missing: "+listShort(s.Waiting, 4))
 	}
 
-	var head cardRow
 	switch {
 	case s.Releases == 0 && s.Running:
-		head = cardRow{Text: "Searching now", Sub: "Reasons show here once the search ends."}
+		add(cardRow{Text: "HolyArrs is searching for this now.", Sub: join("The reasons show here once it ends", listShort(s.Waiting, 4))})
 	case s.Releases == 0 && s.GateClosed != "":
-		head = cardRow{Text: "Not searched yet", Sub: s.GateClosed}
+		add(cardRow{Text: "HolyArrs has not searched for this yet.", Sub: s.GateClosed})
 	case s.Releases == 0 && s.Last != nil && s.Last.Failed:
-		head = cardRow{Value: "0", Text: "The last search failed", Sub: when("Searched", s.Last.At, now)}
+		add(cardRow{Text: "The last search failed, so nothing was found.", Sub: join(sub, "check Settings > Sources")})
 	case s.Releases == 0 && s.Last != nil:
-		sub := when("Searched", s.Last.At, now)
+		t := "The last search found no releases at all."
 		if s.Last.Dropped > 0 {
-			sub = join(sub, plural(s.Last.Dropped, "result", "results")+" dropped by Sources that failed")
+			t = fmt.Sprintf("The last search found nothing; %s could not be read because a Source failed.", plural(s.Last.Dropped, "result", "results"))
 		}
-		head = cardRow{Value: "0", Text: "The last search found nothing", Sub: sub}
+		add(cardRow{Text: t, Sub: sub})
 	case s.Releases == 0:
-		head = cardRow{Text: "No search results kept", Sub: "Not searched yet, or the results are over 14 days old and were cleaned up."}
+		add(cardRow{Text: "There are no search results to explain.", Sub: "HolyArrs has not searched yet, or the results are over 14 days old."})
 	case s.Pickable > 0:
-		head = cardRow{Value: count(s.Releases), Text: fmt.Sprintf("found; %d passed your pick rules", s.Pickable)}
+		add(cardRow{Text: fmt.Sprintf("HolyArrs found %s; %d passed your pick rules.", plural(s.Releases, "release", "releases"), s.Pickable), Sub: sub})
 	case s.Held > 0:
-		head = cardRow{Value: count(s.Releases), Text: fmt.Sprintf("found; %d waiting before the grab", s.Held)}
+		add(cardRow{Text: fmt.Sprintf("HolyArrs found %s; %d %s waiting a little before the grab.", plural(s.Releases, "release", "releases"), s.Held, isAre(s.Held)), Sub: sub})
+	case s.Releases == 1:
+		add(cardRow{Text: "HolyArrs found 1 release, but it did not pass your pick rules.", Sub: sub})
 	default:
-		head = cardRow{Value: count(s.Releases), Text: "found; none passed your pick rules"}
+		add(cardRow{Text: fmt.Sprintf("HolyArrs found %d releases, but none passed your pick rules.", s.Releases), Sub: sub})
 	}
-	if s.Releases > 0 {
-		head.Sub = join(head.Sub, when("Results from", ptr(s.Newest), now))
-		if s.Running {
-			head.Sub = join(head.Sub, "a new search is running")
-		}
-	}
-	if len(s.Waiting) > 0 {
-		head.Sub = join(head.Sub, "waiting: "+listShort(s.Waiting, 4))
-	}
-	add(head)
 
+	// Things that stop every grab come before the reasons.
 	if s.NoDownloader != "" {
-		add(cardRow{Text: "No downloader takes " + s.NoDownloader + " releases", Sub: "Add one under " + fixDownload + "."})
+		add(cardRow{Text: "No downloader takes " + s.NoDownloader + " releases, so none can be sent.", Sub: "Add one in " + fixDownload + "."})
 	}
 	if s.GateClosed != "" && s.Releases > 0 {
-		add(cardRow{Text: "Not searched automatically yet", Sub: s.GateClosed})
+		add(cardRow{Text: "HolyArrs does not search for this on its own yet.", Sub: s.GateClosed})
 	}
 	if s.RulesChanged {
-		add(cardRow{Text: "Pick rules changed since this search", Sub: "Search again to see what the current rules say."})
+		add(cardRow{Text: "Your pick rules changed after this search.", Sub: "Search again to see what the new rules say."})
 	}
 
-	shown := 0
-	other := 0
+	shown, other := 0, 0
 	for _, g := range s.Groups {
-		if shown == groupsMax {
+		if shown == cardReasons {
 			other += g.Count
 			continue
 		}
 		shown++
-		sub := g.Example
+		row := cardRow{Value: count(g.Count), Text: strings.TrimPrefix(says(g.Count, g.Label.Why), fmt.Sprint(g.Count)+" "), Sub: g.Example}
 		if g.Label.Fix != "" {
-			sub = join(sub, "change in "+g.Label.Fix)
+			row.Sub = join(row.Sub, "change in "+g.Label.Fix)
 		}
-		add(cardRow{Value: count(g.Count), Text: g.Label.Name, Sub: sub})
+		add(row)
 	}
 	if other > 0 {
-		add(cardRow{Value: count(other), Text: "Other reasons", Sub: "See the full breakdown."})
+		add(cardRow{Value: "+" + count(other), Text: "for other reasons", Sub: "See them all on the breakdown page."})
 	}
 
-	if s.Closest != nil && s.Pickable == 0 {
+	if s.Closest != nil && s.Pickable == 0 && s.Releases > 1 {
+		why := strings.TrimPrefix(says(1, labelOf(s.ClosestWhy.Code).Why), "1 ")
 		sub := s.ClosestWhy.Text
 		if showNames {
-			sub = join(sub, s.Closest.Name)
+			sub = join(s.Closest.Name, sub)
 		}
-		add(cardRow{Value: fmt.Sprintf("%d pts", s.Closest.Points), Text: "Closest: failed only on " + lower(labelOf(s.ClosestWhy.Code).Name), Sub: sub})
-	}
-	if showNames && s.Last != nil && len(s.Last.DroppedBy) > 0 {
-		add(cardRow{Text: "Sources that failed", Sub: listShort(s.Last.DroppedBy, 5)})
+		add(cardRow{Text: "The closest one failed only because it " + why + ".", Sub: sub})
 	}
 
-	c.Rows = append(c.Rows, cardRow{Text: "Open the full breakdown", Sub: "Every release with its reasons. Needs library manager rights.", Link: detailLink})
+	add(cardRow{Text: "See every search and why", Sub: "Needs the right to manage the Library.", Link: detailLink})
 	for i := range c.Rows {
 		c.Rows[i].Text = clean(c.Rows[i].Text, textMax)
 		c.Rows[i].Sub = clean(c.Rows[i].Sub, textMax)
@@ -436,6 +455,13 @@ func buildCard(s summary, now time.Time, showNames bool) card {
 		}
 	}
 	return c
+}
+
+func isAre(n int) string {
+	if n == 1 {
+		return "is"
+	}
+	return "are"
 }
 
 // clean makes s plain one-line text HolyArrs accepts: no markup, at most n characters.

@@ -6,23 +6,30 @@ HolyArrs judges every release a search finds and stores the verdict: each rule i
 
 ## On the title page
 
-Open a movie, show or artist in your Library. When something is still missing, a **Why not downloaded?** section shows:
+Open a movie, show or artist in your Library. When something is still missing, a **Why not downloaded?** section says what happened in a few sentences:
 
-- How many releases the newest searches found, and how many passed your pick rules.
-- Which episodes are still waiting (shows).
-- One row per reason, largest first, with the rule's own words and where to change it.
-- The closest miss: the release with the most points that failed only one rule.
-- Notes when no downloader takes the protocol, the title is not searched yet (release gate), the pick rules changed since the search, or the last search found nothing or failed.
+> HolyArrs found 200 releases, but none passed your pick rules.
+> 3 hours ago · still missing: S01E05
+>
+> **112** were in the wrong language: German audio; wants English · change in Settings > Pick rules
+> **41** were too big or too small
+> **30** scored too few points
+> **+17** for other reasons
+>
+> The closest one failed only because it was in the wrong language.
+
+It also says when no downloader takes the protocol, when HolyArrs does not search for the title yet, when your pick rules changed after the search, and when the last search found nothing or failed.
 
 The section leaves out release and Source names by default, because everyone who can open the title sees it. Turn on **Show release and Source names on title pages** to add them.
 
-## The breakdown page
+## The Why not downloaded? page
 
-**Open the full breakdown** opens the plugin page. It opens the title you looked at last; you can also find any Library title, or pick one from **Recent searches that picked nothing**.
+**See every search and why** opens the plugin page: a live timeline of HolyArrs' searches, newest first, in the same style as Live Activity. It refreshes every 15 seconds while open.
 
-- Pick **Episodes still missing**, **Every release** or a single episode.
-- Open a reason to see each release in it with its Source, size, seeders, points and every rule HolyArrs checked.
-- **Closest misses** lists the five releases that failed only one rule.
+- Each search is one line in its colour: **Grabbed nothing**, **Grabbed**, **Waiting**, **Search failed** or **Searching**, with a sentence such as "Found 200 releases. None passed your pick rules."
+- **Grabbed nothing** shows only the searches that need explaining; **All searches** shows every one. Filter by title name.
+- Select **Why** on a search to open it. It says what happened to the releases ("112 were in the wrong language"), where to change each rule, the closest miss, and what you can do. **Show them** lists the releases behind a reason.
+- Coming from a title page, the page opens that title's newest search.
 
 The page reads through HolyArrs with your own rights. It needs the right to manage the Library.
 
@@ -40,8 +47,7 @@ The page reads through HolyArrs with your own rights. It needs the right to mana
 | `GET /api/v1/titles/{id}` | `library.read` | Title, release gate, Slot states |
 | `GET /api/v1/titles/{id}/episodes` | `library.read` | Which episodes still need a copy |
 | `GET /api/v1/titles/{id}/releases` | `library.read` | Releases of the newest searches with their verdicts |
-| `GET /api/v1/library/search` | `library.read` | Finding a title on the page |
-| `GET /api/v1/searches` | `downloads.search.read` | Recent searches that picked nothing |
+| `GET /api/v1/searches` | `downloads.search.read` | The timeline of searches |
 
 Plus `pages.add` for the page and `pages.title-section` for the title section. The plugin changes nothing.
 

@@ -57,7 +57,10 @@ func TestVerdictOf(t *testing.T) {
 }
 
 func TestLabelFallback(t *testing.T) {
-	if l := labelOf("hard.something_new"); l.Name != "Refused by a rule" {
+	if says(1, "were in the wrong language") != "1 was in the wrong language" || says(3, "had too few seeders") != "3 had too few seeders" {
+		t.Fatal("says")
+	}
+	if l := labelOf("hard.something_new"); l.Name != "Broke a rule" {
 		t.Fatalf("step fallback: %q", l.Name)
 	}
 	if l := labelOf("zzz.top"); l.Name != "zzz.top" {
@@ -152,11 +155,18 @@ func TestBuildCardShow(t *testing.T) {
 	now := time.Now()
 	c := buildCard(s, now, false)
 	checkCard(t, c)
-	if c.Rows[0].Value != "200" || !strings.Contains(c.Rows[0].Text, "none passed") || !strings.Contains(c.Rows[0].Sub, "S01E05") {
+	if c.Rows[0].Text != "HolyArrs found 200 releases, but none passed your pick rules." || !strings.Contains(c.Rows[0].Sub, "still missing: S01E05") {
 		t.Fatalf("head: %+v", c.Rows[0])
 	}
-	if c.Rows[1].Text != "Wrong language" || c.Rows[1].Value != "112" || !strings.Contains(c.Rows[1].Sub, "Pick rules") {
+	if c.Rows[1].Text != "were in the wrong language" || c.Rows[1].Value != "112" || !strings.Contains(c.Rows[1].Sub, "Pick rules") {
 		t.Fatalf("first group: %+v", c.Rows[1])
+	}
+	// Three reasons, then the rest in one line.
+	if c.Rows[4].Value != "+17" || c.Rows[5].Text != "The closest one failed only because it was in the wrong language." {
+		t.Fatalf("rest and closest: %+v %+v", c.Rows[4], c.Rows[5])
+	}
+	if len(c.Rows) != 7 {
+		t.Fatalf("rows: %d", len(c.Rows))
 	}
 	last := c.Rows[len(c.Rows)-1]
 	if last.Link != detailLink {
@@ -184,11 +194,12 @@ func TestBuildCardEmptyStates(t *testing.T) {
 		s    summary
 		want string
 	}{
-		{summary{Last: &lastSearch{At: &at, Dropped: 4}}, "found nothing"},
+		{summary{Last: &lastSearch{At: &at, Dropped: 4}}, "4 results could not be read"},
+		{summary{Last: &lastSearch{At: &at}}, "found no releases at all"},
 		{summary{Last: &lastSearch{At: &at, Failed: true}}, "failed"},
-		{summary{GateClosed: "waits for the digital release"}, "Not searched yet"},
-		{summary{Running: true}, "Searching now"},
-		{summary{}, "No search results kept"},
+		{summary{GateClosed: "waits for the digital release"}, "has not searched for this yet"},
+		{summary{Running: true}, "searching for this now"},
+		{summary{}, "no search results"},
 	} {
 		c := buildCard(tc.s, now, false)
 		checkCard(t, c)
@@ -201,7 +212,7 @@ func TestBuildCardEmptyStates(t *testing.T) {
 func TestBuildCardLimits(t *testing.T) {
 	s := summary{Releases: 1000, NoDownloader: "usenet", RulesChanged: true, GateClosed: "x"}
 	for i := 0; i < 30; i++ {
-		s.Groups = append(s.Groups, group{Code: fmt.Sprintf("hard.r%d", i), Label: label{Name: strings.Repeat("<long> ", 50)}, Count: 30 - i, Example: strings.Repeat("é", 400)})
+		s.Groups = append(s.Groups, group{Code: fmt.Sprintf("hard.r%d", i), Label: label{Name: "x", Why: strings.Repeat("<long> ", 50)}, Count: 30 - i, Example: strings.Repeat("é", 400)})
 	}
 	c := buildCard(s, time.Now(), false)
 	checkCard(t, c)
@@ -405,7 +416,7 @@ func TestRunAnswersSectionsAndPages(t *testing.T) {
 		t.Fatal("no section answer")
 	}
 	var c card
-	if err := json.Unmarshal(raw, &c); err != nil || len(c.Rows) == 0 || c.Rows[0].Value != "200" {
+	if err := json.Unmarshal(raw, &c); err != nil || len(c.Rows) == 0 || !strings.Contains(c.Rows[0].Text, "200 releases") {
 		t.Fatalf("section: %s", raw)
 	}
 	checkCard(t, c)
